@@ -17,7 +17,7 @@ uniform vec4 u_localView,u_localRotation,u_portal,u_landmarks[3];
 uniform vec4 u_traces[16];
 uniform vec2 u_traceDir[16];
 uniform float u_chartPhase,u_chartActive,u_carrierVisible;
-uniform vec4 u_couplings,u_resonance,u_harmonic;
+uniform vec4 u_couplings,u_resonance,u_harmonic,u_morph;
 uniform float u_ecology;
 uniform float u_lattice,u_phase,u_time,u_bend,u_zoom,u_dimension,u_julia,u_roll,u_force;
 mat2 rot(float a){return mat2(cos(a),sin(a),-sin(a),cos(a));}
@@ -59,6 +59,20 @@ vec3 membraneOptics(vec3 normal,vec3 view,float phase){vec3 n=normalize(normal+v
 // A toroidal winding on a thin implicit tube: (p,q)=(3,2) torus knot.
 float knottedFiber(vec3 p,float offset){float radial=length(p.xy),a=atan(p.y,p.x),b=atan(p.z,radial-1.1);float shell=abs(length(vec2(radial-1.1,p.z))-.36);return exp(-shell*28.-abs(sin((3.*a-2.*b+offset)*.5))*18.);}
 vec3 gyroidGradient(vec3 p){return cos(p)*cos(p.yzx)-sin(p.zxy)*sin(p);}
+// Nodal approximations of Schwarz P and D, continuously interpolated with the gyroid.
+// Value and analytic gradient travel together so the material follows the evolving level set.
+vec4 nodalSurface(vec3 p,float shape){vec3 s=sin(p),c=cos(p);float gy=dot(s,c.yzx);vec3 gg=c*c.yzx-s.zxy*s;
+ if(shape<.0001)return vec4(gy,gg);
+ float primitive=c.x+c.y+c.z;vec3 pg=-s;
+ float diamond=s.x*s.y*s.z+s.x*c.y*c.z+c.x*s.y*c.z+c.x*c.y*s.z;
+ vec3 dg=vec3(c.x*s.y*s.z+c.x*c.y*c.z-s.x*s.y*c.z-s.x*c.y*s.z,
+ s.x*c.y*s.z-s.x*s.y*c.z+c.x*c.y*c.z-c.x*s.y*s.z,
+ s.x*s.y*c.z-s.x*c.y*s.z-c.x*s.y*s.z+c.x*c.y*c.z);
+ float a=smoothstep(0.,.52,shape),b=smoothstep(.48,1.,shape);
+ return mix(mix(vec4(gy,gg),vec4(primitive,pg),a),vec4(diamond,dg),b);
+}
+// Regularized radial inversion and logarithmic twist avoid singular coordinates.
+vec2 recursivePassage(vec2 p,float z,float strength){float r2=dot(p,p);float scale=.72+.18*sin(z*.83);vec2 folded=p*(scale/(.35+r2));float turn=.44*log(1.+r2)+z*.11;return mix(p,rot(turn)*folded,strength*.64);}
 // Power-eight Mandelbulb distance estimator. Bounded raymarch for the volumetric movement.
 float bulbDE(vec3 p){vec3 z=p;float dr=1.,r=0.;for(int i=0;i<7;i++){r=length(z);if(r>2.5)break;r=max(r,.0001);float theta=acos(clamp(z.z/r,-1.,1.))*8.,phi=atan(z.y,z.x)*8.;dr=pow(r,7.)*8.*dr+1.;float zr=pow(r,8.);z=zr*vec3(sin(theta)*cos(phi),sin(theta)*sin(phi),cos(theta))+p;}return max(.0005,.5*log(max(r,.0001))*r/dr);}
 float quasi(vec3 p){float w=0.;for(int i=0;i<5;i++){float a=float(i)*1.25663706;w+=cos(dot(p.xy,vec2(cos(a),sin(a)))*4.4+p.z*.72);}return w/5.;}
@@ -138,6 +152,7 @@ void main(){
  float branchStrength=u_ecology*detail;
  // A local ecosystem grows richer with depth while retaining negative space.
  float materialAmount=u_ecology*(.35+.65*detail);
+ float transmittance=1.;
  for(int i=0;i<16;i++){
   float z=.48+float(i)*.45;
   vec3 p=vec3(shared*z+u_camera.xy*.48+vec2(sin(depth+z*.7),cos(depth*.7+z*.5))*.32,z+u_camera.z*3.);
@@ -154,6 +169,14 @@ void main(){
   p.xy=rot(.19*sin(p.z*.75+phase))*p.xy;
  p.xy+=bridge*.13*sin(p.yx*2.1+p.z*.35);
  p.xy+=mirrorBridge*.18*sin(p.yx*3.2+p.z*.46)+juliaBridge*.12*sin(p.yx*2.3-p.z*.39);
+ // An authored local passage bends the actual common coordinates. Ribs remain tied to depth.
+ float passageDensity=0.;
+ if(u_morph.x>.001){vec2 original=p.xy;float radial=length(original);float throat=1.05+.26*sin(p.z*.86+phase)+.09*sin(p.z*2.4);
+  float wall=exp(-abs(radial-throat)*8.);float ribs=ridge(p.z*2.1+atan(original.y,original.x)*2.,10.);
+  float nestedRing=exp(-abs(radial-throat*.51)*16.)*ridge(p.z*4.2,9.);
+  passageDensity=u_morph.x*(wall*(.11+.47*ribs)+nestedRing*.16);
+  p.xy=recursivePassage(original,p.z,u_morph.x);
+ }
   float r=length(p.xy),a=atan(p.y,p.x);
   float rp=a*7.+r*1.45-p.z*.88+sin(a*3.+p.z*.46)*1.15;
   float ribbon=ridge(rp,7.5)*(.23+.77*exp(-pow((r-1.5-.35*sin(p.z*.8+phase))/1.8,2.)));
@@ -170,12 +193,21 @@ void main(){
  lattice*=1.+u_couplings.x*orbitBoundary*.65;
  float signal=pow(.5+.5*sin((p.x+p.y+p.z)*5.-flow*5.),12.);
   float newDensity=0.;vec3 materialLight=vec3(0.);
+ // Slow formation advances over a spatial interference field, revealing a crystalline front.
+ float growthFront=0.;float materialDensity=passageDensity;
+ if(u_morph.w>.001){float birth=.5+.5*sin(p.x*1.9+p.y*1.4+p.z*.86+sin(p.z*1.7)*.65-t*.16);
+  float threshold=.86-u_morph.z*.60;float grown=smoothstep(threshold-.09,threshold+.07,birth);
+  growthFront=exp(-abs(birth-threshold)*25.)*u_morph.w;
+  float skeleton=max(lattice*.65,edges*.30);materialDensity+=u_morph.z*grown*skeleton*.35+growthFront*skeleton*.15;
+  materialLight+=palette(birth*7.+phase)*(growthFront*skeleton*.16+passageDensity*.15);
+ }
   if(u_extraA.x>.001){vec3 lp=vec3(rot(sin(phase)*.7)*p.xy,p.z-3.4);vec3 tc=lp/vec3(6.,6.,7.)+.5;if(all(greaterThan(tc,vec3(0.)))&&all(lessThan(tc,vec3(1.))))newDensity+=u_extraA.x*texture(u_lorenz,tc).r*(.4+packet*.9);}
-  if(u_extraA.y>.001){vec3 gp=p*1.25;float gy=gyroid(gp),membrane=exp(-abs(gy)*9.);float growth=0.;
-   if(u_couplings.y>.001){vec3 grad=gyroidGradient(gp);vec3 surface=gp-gy*grad/max(dot(grad,grad),.08);float chem=texture(u_reaction,fract(surface.xy*.18+surface.z*.07+.5)).r;growth=exp(-abs(chem-.42)*12.)*u_couplings.y;}
+  if(u_extraA.y>.001){vec3 gp=p*1.25;vec4 surfaceSample=nodalSurface(gp,u_morph.y);float gy=surfaceSample.x,membrane=exp(-abs(gy)*9.);vec3 surfaceNormal=surfaceSample.yzw;float growth=0.;
+   if(u_couplings.y>.001){vec3 grad=surfaceNormal;vec3 surface=gp-gy*grad/max(dot(grad,grad),.08);float chem=texture(u_reaction,fract(surface.xy*.18+surface.z*.07+.5)).r;growth=exp(-abs(chem-.42)*12.)*u_couplings.y;}
    newDensity+=u_extraA.y*membrane*(.13+.42*signal+.75*growth);
-   if(materialAmount>.001){vec3 normal=gyroidGradient(gp);materialLight+=u_extraA.y*membrane*materialAmount*membraneOptics(normal,vec3(-shared,1.),phase+growth*2.)*(.18+.17*resonance+.14*abs(wave));}
+   if(materialAmount>.001){vec3 normal=surfaceNormal;materialLight+=u_extraA.y*membrane*materialAmount*membraneOptics(normal,vec3(-shared,1.),phase+growth*2.)*(.18+.17*resonance+.14*abs(wave));}
    if(branchStrength>.001)newDensity+=u_extraA.y*membrane*branchStrength*.12*exp(-abs(gyroid(gp*3.1))*12.);
+   if(u_morph.w>.001){float surfaceGrowth=membrane*(.18*growthFront+.28*u_morph.z*(.5+.5*sin(dot(gp,vec3(1.3,1.1,.7))-t*.13)));materialDensity+=u_extraA.y*surfaceGrowth;materialLight+=u_extraA.y*surfaceGrowth*membraneOptics(surfaceNormal,vec3(-shared,1.),phase+gy*3.);}
   }
   if(u_extraA.z>.001){vec3 hpoint=p*.47-vec3(0.,0.,1.1),hp=hopfMap(hpoint);float latitude=acos(clamp(hp.z,-1.,1.));float longitude=atan(hp.y,hp.x);float fibers=exp(-abs(sin(latitude*5.))*12.-abs(sin(longitude*6.))*12.);
    // Common S3 phase advances along each fiber; the Hopf base point is unchanged.
@@ -188,7 +220,11 @@ void main(){
   float fog=exp(-z*.25),fluid=u_weights.x*(ribbon*(.19+packet*.63)+thread*.10),crystal=u_weights.z*(edges*(.16+signal*.37)+planes*.20),hyper=u_lattice*lattice*(.21+signal*.68);
   vec3 c=mix(palette(rp*.22+z*.42),spectral(a+z*.65+phase)*.85,.17+u_weights.z*.23);
   if(materialAmount>.001){float facets=exp(-min(min(abs(h.x),abs(h.y)),abs(h.z))*16.);vec3 axis=abs(h.x)<abs(h.y)?vec3(sign(h.x),0.,0.):vec3(0.,sign(h.y),0.);if(abs(h.z)<min(abs(h.x),abs(h.y)))axis=vec3(0.,0.,sign(h.z));materialLight+=u_lattice*lattice*facets*materialAmount*membraneOptics(axis,vec3(-shared,1.),phase+p.z*.4)*(.13+.22*orbitBoundary+.14*resonance);}
-  col+=(c*(fluid+crystal+hyper+newDensity)+materialLight)*fog*(1.-op*.22);op=min(1.,op+(fluid+crystal+hyper+newDensity)*.08);
+  // Additional locally formed material participates in front-to-back attenuation.
+  // Keep the original field composition when morphology is neutral.
+  float attenuation=mix(1.,transmittance,u_morph.w*.72);
+  col+=(c*(fluid+crystal+hyper+newDensity+materialDensity)+materialLight)*fog*(1.-op*.22)*attenuation;
+  transmittance*=exp(-materialDensity*.27);op=min(1.,op+(fluid+crystal+hyper+newDensity)*.08);
  }
  if(u_extraB.y>.002){
   vec3 ro=vec3(0.,0.,-3.5+clamp(u_localView.w*.18,-.5,.75)),rd=normalize(vec3(shared*.72,1.));float travel=0.,d=0.;vec3 bp=ro;

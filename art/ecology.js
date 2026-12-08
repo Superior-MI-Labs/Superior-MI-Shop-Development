@@ -4,7 +4,7 @@ import {connections} from './explore.js';
 import {acts,score as sampleScore} from './score.js';
 const N=connections.length;
 const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
-export function createEcology(){return {energy:new Float64Array(N),next:new Float64Array(N),re:new Float64Array(N),im:new Float64Array(N),nr:new Float64Array(N),ni:new Float64Array(N)}}
+export function createEcology(){return {energy:new Float64Array(N),next:new Float64Array(N),re:new Float64Array(N),im:new Float64Array(N),nr:new Float64Array(N),ni:new Float64Array(N),maturity:new Float64Array(N)}}
 export function excite(s,index,amount){if(!Number.isInteger(index)||index<0||index>=N||!Number.isFinite(amount))return false;const a=Math.max(0,amount);s.energy[index]=clamp(s.energy[index]+a,0,1);s.re[index]=clamp(s.re[index]+a*.7,-1,1);const mag=Math.hypot(s.re[index],s.im[index]);if(mag>1){s.re[index]/=mag;s.im[index]/=mag}return true}
 export function evolveEcology(s,dt){
  dt=clamp(Number.isFinite(dt)?dt:0,0,.1);const decay=Math.exp(-dt*.085),transfer=1-Math.exp(-dt*.38);
@@ -19,8 +19,10 @@ export function evolveEcology(s,dt){
  for(let i=0;i<N;i++)s.next[i]=clamp(s.next[i]);[s.energy,s.next]=[s.next,s.energy];
  for(let i=0;i<N;i++){const mag=Math.hypot(s.nr[i],s.ni[i]);if(mag>1){s.nr[i]/=mag;s.ni[i]/=mag}}
  [s.re,s.nr]=[s.nr,s.re];[s.im,s.ni]=[s.ni,s.im];
+ // Slow material response to transient energy: formation lags excitation and decays after it.
+ for(let i=0;i<N;i++){const target=clamp(s.energy[i]*1.55+Math.hypot(s.re[i],s.im[i])*.35);const rate=target>s.maturity[i]?.52:.16;s.maturity[i]=clamp(s.maturity[i]+(target-s.maturity[i])*(1-Math.exp(-dt*rate)))}
 }
-export function clearEcology(s){for(const a of [s.energy,s.next,s.re,s.im,s.nr,s.ni])a.fill(0)}
+export function clearEcology(s){for(const a of [s.energy,s.next,s.re,s.im,s.nr,s.ni,s.maturity])a.fill(0)}
 export function resonance(s,index){const edges=connections[index]??[];return [s.energy[index]??0,...Array.from({length:3},(_,i)=>edges[i]?s.energy[edges[i][0]]:0)]}
 export function totalEnergy(s){return s.energy.reduce((a,b)=>a+b,0)}
 // Score-driven interaction weights. Independent fields remain exactly available at zero strength.
@@ -41,4 +43,17 @@ export function enrichScore(base,s,index,detail,strength){
   for(let i=0;i<e.length;i++){if(i===4&&base.extra[i]<.002)continue;e[i]=clamp(e[i]+(1-e[i])*domains[j].extra[i]*activity)}
  }
  return {...base,weights:w,extra:e};
+}
+
+// Exploration scale, rather than a second timeline, drives the morphology.
+export function localDetail(pose){return clamp(Math.max(pose.detail,Math.max(0,pose.depth)/5.4*.86))}
+export function morphology(base,pose,s,index,time,strength){
+ const d=localDetail(pose),k=clamp(strength),w=base.weights,e=base.extra;
+ if(k<=0||d<=0)return [0,0,0,0];
+ const activity=s.maturity[index]??0,cycle=.5+.5*Math.sin((Number.isFinite(time)?time:0)*.095+index*.61+pose.depth*.8);
+ const passage=clamp(k*d*Math.max(w[0],w[1],w[2],w[4]*.86,e[2]*.72));
+ // A continuous parameter of a gyroid / Schwarz P / diamond nodal family.
+ const topology=clamp(k*d*(.65+.35*cycle)+activity*d*.18*k);
+ const formation=clamp(k*d*(.28+.72*activity));
+ return [passage,topology,formation,k*d];
 }
