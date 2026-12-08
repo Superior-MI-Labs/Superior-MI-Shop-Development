@@ -23,7 +23,12 @@ jobs:
         with:
           node-version: '22'
       - run: npm test
-      - run: npm run build:shop
+      - run: npm run build:native
+      - uses: actions/upload-artifact@v4
+        with:
+          name: substrate-shopify-overlay-${{ github.run_id }}-${{ github.run_attempt }}
+          path: dist/shopify-substrate/
+          if-no-files-found: error
       - run: node --check assets/experience.js && node --check assets/preview.js && node --check assets/dimensional.js && node --check assets/infinite-fold.js && node --check assets/spatial.js && node --check substrate/main.js && node --check substrate/world.js && node --check substrate/shader.js && node --check art/main.js && node --check art/engine.js && node --check shop/main.js && node --check shop/catalog.js && node --check shop/exhibition.js && node --check shop/chambers.js && node --check scripts/build-shop.mjs && node --check art/shader.js && node --check art/score.js && node --check art/interaction.js && node --check art/fields.js && node --check art/optics.js && node --check art/explore.js && node --check art/discovery.js && node --check art/spatial-memory.js && node --check art/ecology.js
       - name: WebGL browser smoke test
         run: |

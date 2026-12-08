@@ -46,3 +46,16 @@ body.shop-preview.shop-expanded #chamber{visibility:hidden}
 #inspect-description{white-space:pre-line;line-height:1.5;color:#c3dbe4}
 #inspect-link{display:inline-block;padding:12px 16px;background:#cce6ed;color:#07131b;text-decoration:none;border-radius:4px;font-weight:600}
 @media(max-width:600px){.inspect-grid{grid-template-columns:1fr;gap:8px}#inspect-image{max-height:32vh}}
+
+/* Native host is a progressive enhancement: keep the server-rendered shop
+   usable if JavaScript, shader compilation, or the optical pipeline fails. */
+body[data-native-store=true]:not([data-native-enhanced=true]) #scroll-space{height:0}
+body[data-native-store=true]:not([data-native-enhanced=true]) #art,body[data-native-store=true]:not([data-native-enhanced=true]) #hud,body[data-native-store=true]:not([data-native-enhanced=true]) #chamber,body[data-native-store=true]:not([data-native-enhanced=true]) #shop-navigation,body[data-native-store=true]:not([data-native-enhanced=true]) #shop-fallback{display:none}
+#native-catalog-fallback{position:relative;z-index:2;max-width:1100px;margin:auto;padding:clamp(18px,4vw,48px);color:#e6f4f7}
+body[data-native-enhanced=true] #native-catalog-fallback{display:none}
+#native-catalog-fallback nav{display:flex;gap:12px;flex-wrap:wrap;margin:16px 0 32px}
+#native-catalog-fallback a{color:#c8eaf3;text-underline-offset:4px}
+.native-products{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(160px,100%),1fr));gap:16px;margin:16px 0 32px}
+.native-product{display:block;border:1px solid #a9d5e445;border-radius:6px;padding:12px;background:#081822;text-decoration:none}
+.native-product img{display:block;width:100%;height:auto;aspect-ratio:1;object-fit:contain}
+.native-product span{display:block;margin-top:8px}

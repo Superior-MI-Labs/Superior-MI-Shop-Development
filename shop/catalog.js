@@ -3,7 +3,7 @@
 import {byHandle,DISPLAY_CAP} from './chambers.js';
 const str=v=>typeof v==='string'?v.trim():'';
 function productUrl(value,origin){
- try{const u=new URL(value,origin),base=new URL(origin);if(u.origin!==base.origin||u.username||u.password||!/^\/((?:[a-z]{2}(?:-[a-z]{2})?)\/)?products\/[^/]+\/?$/i.test(u.pathname))return null;return u.href}catch{return null}
+ try{const u=new URL(value,origin),base=new URL(origin);if(u.origin!==base.origin||u.username||u.password||!/^\/((?:[a-z]{2,3}(?:-[a-z0-9]{2,8})*)\/)?products\/[^/]+\/?$/i.test(u.pathname))return null;return u.href}catch{return null}
 }
 function imageUrl(value,origin){
  if(!str(value))return null;try{const u=new URL(value,origin);return u.protocol==='https:'&&!u.username&&!u.password?u.href:null}catch{return null}

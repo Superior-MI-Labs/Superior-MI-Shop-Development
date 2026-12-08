@@ -3,6 +3,7 @@
   "type": "module",
   "scripts": {
     "test": "node --test tests/*.test.mjs",
-    "build:shop": "node scripts/build-shop.mjs"
+    "build:shop": "node scripts/build-shop.mjs",
+    "build:native": "npm run build:shop && node scripts/build-native-shop.mjs"
   }
 }
