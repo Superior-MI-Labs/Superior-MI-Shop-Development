@@ -23,7 +23,7 @@ jobs:
         with:
           node-version: '22'
       - run: npm test
-      - run: node --check assets/experience.js && node --check assets/preview.js && node --check assets/dimensional.js && node --check assets/infinite-fold.js && node --check assets/spatial.js && node --check substrate/main.js && node --check substrate/world.js && node --check substrate/shader.js && node --check art/main.js && node --check art/shader.js && node --check art/score.js && node --check art/interaction.js && node --check art/fields.js && node --check art/optics.js
+      - run: node --check assets/experience.js && node --check assets/preview.js && node --check assets/dimensional.js && node --check assets/infinite-fold.js && node --check assets/spatial.js && node --check substrate/main.js && node --check substrate/world.js && node --check substrate/shader.js && node --check art/main.js && node --check art/shader.js && node --check art/score.js && node --check art/interaction.js && node --check art/fields.js && node --check art/optics.js && node --check art/explore.js
       - name: WebGL browser smoke test
         run: |
           python3 -m http.server 8765 --bind 127.0.0.1 > /tmp/substrate-server.log 2>&1 &
@@ -42,6 +42,9 @@ jobs:
           timeout 75 "$CHROME" --headless --no-sandbox --disable-dev-shm-usage --use-angle=swiftshader --enable-unsafe-swiftshader --force-prefers-reduced-motion --window-size=320,240 --virtual-time-budget=1500 --dump-dom 'http://127.0.0.1:8765/art/?movement=14' > /tmp/bulb-dom.html 2> /tmp/bulb-chrome.log || { tail -60 /tmp/bulb-chrome.log; exit 1; }
           grep -q 'data-rendered="true"' /tmp/bulb-dom.html && grep -q 'MOVEMENT 14 / 17' /tmp/bulb-dom.html || { tail -60 /tmp/bulb-chrome.log; exit 1; }
           echo "Volumetric movement entry smoke passed"
+          timeout 75 "$CHROME" --headless --no-sandbox --disable-dev-shm-usage --use-angle=swiftshader --enable-unsafe-swiftshader --force-prefers-reduced-motion --window-size=320,240 --virtual-time-budget=1500 --dump-dom 'http://127.0.0.1:8765/art/?movement=7&explore=1&region=2' > /tmp/explore-dom.html 2> /tmp/explore-chrome.log || { tail -60 /tmp/explore-chrome.log; exit 1; }
+          grep -q 'data-rendered="true"' /tmp/explore-dom.html && grep -q 'data-explore="true"' /tmp/explore-dom.html && grep -q 'MOVEMENT 07 / 17' /tmp/explore-dom.html || { tail -60 /tmp/explore-chrome.log; exit 1; }
+          echo "Local dimensional exploration entry passed"
       - uses: actions/configure-pages@v5
       - run: |
           mkdir -p _site

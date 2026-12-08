@@ -13,6 +13,7 @@ uniform vec3 u_extraA,u_extraB;
 uniform highp sampler3D u_lorenz;
 uniform sampler2D u_reaction,u_feedback;
 uniform float u_hdr,u_feedbackEnabled;
+uniform vec4 u_localView,u_localRotation;
 uniform float u_lattice,u_phase,u_time,u_bend,u_zoom,u_dimension,u_julia,u_roll,u_force;
 mat2 rot(float a){return mat2(cos(a),sin(a),-sin(a),cos(a));}
 float hash(vec2 v){return fract(sin(dot(v,vec2(127.1,311.7)))*43758.5453);}
@@ -82,10 +83,17 @@ void main(){
  vec2 folded=rot(.45*sin(phase))*shared;vec2 cell=abs(mod(folded+1.1,2.2)-1.1);
  shared+=mirrorBridge*.28*(rot(-.45*sin(phase))*cell-shared*.32);
  float ra=length(shared),aa=atan(shared.y,shared.x);shared+=juliaBridge*.11*vec2(cos(aa*3.+ra*4.),sin(aa*3.+ra*4.));
+ // Shared local camera: screen rays travel through the same mathematical domain.
+ float localScale=exp(-u_localView.z*.48),detail=u_localRotation.w;
+ shared=rot(u_localRotation.z*.32)*shared*localScale+u_localView.xy;
  float chemistry=0.;if(u_extraB.x>.001){chemistry=texture(u_reaction,fract(shared*.28+.5)).r;shared+=u_extraB.x*.12*vec2(sin(chemistry*6.+shared.y),cos(chemistry*6.+shared.x));}
  for(int i=0;i<16;i++){
   float z=.48+float(i)*.45;
   vec3 p=vec3(shared*z+u_camera.xy*.48+vec2(sin(depth+z*.7),cos(depth*.7+z*.5))*.32,z+u_camera.z*3.);
+  p.z+=u_localView.w;
+  p.xz=rot(u_localRotation.x)*p.xz;p.yz=rot(u_localRotation.y)*p.yz;
+  // Local detail emerges at different scales from the same coordinates.
+  p.xy+=detail*.09*sin(p.yx*3.6+p.z*.7);
   p.xy=rot(.19*sin(p.z*.75+phase))*p.xy;
  p.xy+=bridge*.13*sin(p.yx*2.1+p.z*.35);
  p.xy+=mirrorBridge*.18*sin(p.yx*3.2+p.z*.46)+juliaBridge*.12*sin(p.yx*2.3-p.z*.39);
@@ -93,13 +101,14 @@ void main(){
   float rp=a*7.+r*1.45-p.z*.88+sin(a*3.+p.z*.46)*1.15;
   float ribbon=ridge(rp,7.5)*(.23+.77*exp(-pow((r-1.5-.35*sin(p.z*.8+phase))/1.8,2.)));
   float thread=ridge(rp*3.+.17*sin(p.z*2.),15.)*.25;
+  thread+=detail*.17*ridge(rp*5.+sin(p.z*3.2+p.x),16.);
   float packet=pow(.5+.5*sin(p.z*4.1+r*2.6+a*2.-flow*4.),9.);
  packet=clamp(packet+memory*.18+pm*u_motion.y*.12,0.,1.);
   vec3 m=p;float edges=0.,planes=0.;
   for(int j=0;j<3;j++){m=abs(mod(m+1.45,2.9)-1.45)-vec3(.72);m.xy=rot(.32+sin(phase)*.12)*m.xy;float e=min(min(length(m.xy),length(m.xz)),length(m.yz));edges+=exp(-e*22.)/float(j+1);planes+=exp(-min(abs(m.x),abs(m.y))*18.)*.17;}
   vec3 h=mod(p+1.6,3.2)-1.6;float lattice=exp(-hyperEdge(h,sin(phase)*2.+p.z*.18)*13.);
  // Fine recursive subcells emerge during movements 6–7, at a restrained strength.
- if(bridge>.001){vec3 nested=mod(h*2.1+1.6,3.2)-1.6;lattice+=bridge*.22*exp(-hyperEdge(nested,sin(phase)*2.+p.z*.18+.7)*19.);}
+ if(bridge+detail>.001){vec3 nested=mod(h*2.1+1.6,3.2)-1.6;lattice+=(bridge*.22+detail*.16)*exp(-hyperEdge(nested,sin(phase)*2.+p.z*.18+.7)*19.);}
   float signal=pow(.5+.5*sin((p.x+p.y+p.z)*5.-flow*5.),12.);
   float newDensity=0.;
   if(u_extraA.x>.001){vec3 lp=vec3(rot(sin(phase)*.7)*p.xy,p.z-3.4);vec3 tc=lp/vec3(6.,6.,7.)+.5;if(all(greaterThan(tc,vec3(0.)))&&all(lessThan(tc,vec3(1.))))newDensity+=u_extraA.x*texture(u_lorenz,tc).r*(.4+packet*.9);}
@@ -112,13 +121,13 @@ void main(){
   col+=c*(fluid+crystal+hyper+newDensity)*fog*(1.-op*.22);op=min(1.,op+(fluid+crystal+hyper+newDensity)*.08);
  }
  if(u_extraB.y>.002){
-  vec3 ro=vec3(0.,0.,-3.5),rd=normalize(vec3(shared*.72,1.));float travel=0.,d=0.;vec3 bp=ro;
-  for(int j=0;j<36;j++){bp=ro+rd*travel;bp.xz=rot(sin(phase)*.5)*bp.xz;bp.xy=rot(.3+sin(phase)*.35)*bp.xy;d=bulbDE(bp);if(d<.003||travel>7.)break;travel+=max(.005,d*.82);}
+  vec3 ro=vec3(0.,0.,-3.5+clamp(u_localView.w*.18,-.5,.75)),rd=normalize(vec3(shared*.72,1.));float travel=0.,d=0.;vec3 bp=ro;
+  for(int j=0;j<36;j++){bp=ro+rd*travel;bp.xz=rot(sin(phase)*.5+u_localRotation.x)*bp.xz;bp.yz=rot(u_localRotation.y)*bp.yz;bp.xy=rot(.3+sin(phase)*.35+u_localRotation.z*.32)*bp.xy;d=bulbDE(bp);if(d<.003||travel>7.)break;travel+=max(.005,d*.82);}
   if(travel<7.&&d<.012){float e=.006;vec3 normal=normalize(vec3(bulbDE(bp+vec3(e,0,0))-bulbDE(bp-vec3(e,0,0)),bulbDE(bp+vec3(0,e,0))-bulbDE(bp-vec3(0,e,0)),bulbDE(bp+vec3(0,0,e))-bulbDE(bp-vec3(0,0,e)))+vec3(.00001));float lit=.2+.8*max(0.,dot(normal,normalize(vec3(-.5,.8,-.7))));float rim=pow(1.-abs(dot(normal,rd)),2.);float lines=ridge(length(bp)*34.+atan(bp.y,bp.x)*5.,9.);col=mix(col,col*.35+palette(length(bp)*5.)*(lit*.47+rim*.6+lines*.22),u_extraB.y*.78);}
  }
  if(u_weights.w>.002){
   vec2 q=rot(phase*.45)*shared*exp(-u_zoom);vec2 f=fractal(q);float n=f.x;
-  float contour=ridge(n*2.2,4.7),fine=ridge(n*7.6,10.),inside=smoothstep(50.,52.,n);
+  float contour=ridge(n*2.2,4.7),fine=ridge(n*7.6,10.)+detail*.3*ridge(n*12.3,15.),inside=smoothstep(50.,52.,n);
   float stream=clamp(pow(.5+.5*sin(n*.65+log(max(.001,length(q)))*7.-t*.75),10.)+memory*.20,0.,1.);
   float rim=exp(-f.y*26.)*.5;
   vec3 fc=palette(n*.31)*(.10+.68*contour+.22*fine+.9*stream*contour+rim)+spectral(n*.16+phase)*rim*.55;fc*=1.-inside*.88;
