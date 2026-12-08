@@ -24,3 +24,18 @@ export function basis(look,roll=0){const norm=v=>{const d=Math.hypot(...v)||1;re
 export function rayAt(x,y,aspect,b,fov=.82){const a=(x*2-1)*aspect*fov,c=(1-y*2)*fov;const v=b.forward.map((v,i)=>v+b.right[i]*a+b.up[i]*c),d=Math.hypot(...v);return v.map(x=>x/d)}
 export function worldAnchor(x,y,aspect,pose,depth=3){const b=basis(pose.look,pose.roll),r=rayAt(x,y,aspect,b);return pose.position.map((v,i)=>v+r[i]*depth)}
 export function projectAnchor(point,aspect,pose,fov=.82){const b=basis(pose.look,pose.roll),d=point.map((v,i)=>v-pose.position[i]),dot=(a,b)=>a.reduce((n,x,i)=>n+x*b[i],0),z=dot(d,b.forward);if(z<=.001)return null;return [(.5+dot(d,b.right)/(z*fov*aspect*2)),(.5-dot(d,b.up)/(z*fov*2))]}
+
+// Physical destinations persist in the mathematical volume, including during approach.
+// Adjacent anchor weights meet exactly at station boundaries.
+export function materialAnchors(progress){
+ const t=clamp(progress,0,stations.length),i=Math.min(stations.length-1,Math.floor(t)),p=t-i,q=ease(p);
+ const before=i?stations[i-1].way:[0,0,0],after=stations[i].way;
+ return [{point:[before[0],before[1],before[2]+3.8],weight:1-q},{point:[after[0],after[1],after[2]+3.8],weight:q}];
+}
+// Resolve smoothly before the product area is centered. Keep the readable surfaces intact.
+export function materialState(top,bottom,viewport){
+ const span=Math.max(1,Math.min(viewport*.68,(bottom-top)*.58));
+ const arrive=ease((viewport-top)/span),depart=ease((bottom-viewport*.12)/Math.max(1,viewport*.5));
+ const assembly=arrive*depart,focus=ease((viewport*.47-top)/Math.max(1,viewport*.14))*ease((bottom-viewport*.47)/Math.max(1,viewport*.14));
+ return {assembly,focus,fracture:1-assembly,spread:1-arrive};
+}

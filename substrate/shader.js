@@ -10,6 +10,8 @@ uniform vec2 u_resolution;
 uniform vec3 u_position,u_forward,u_right,u_up,u_accent;
 uniform float u_phase,u_time,u_travel,u_lock,u_motion;
 uniform vec4 u_glass[4];
+uniform vec4 u_material;
+uniform vec4 u_anchors[2];
 uniform vec4 u_pulses[4];
 uniform vec2 u_pointer;
 uniform float u_pointerForce;
@@ -46,30 +48,60 @@ void main(){
  for(int i=0;i<4;i++){vec4 p=u_pulses[i];if(p.w<.5)continue;vec2 d=uv-p.xy;float r=length(d),age=p.z;float band=exp(-pow((r-age*.65)/.075,2.))*(1.-smoothstep(0.,2.5,age));distortion+=normalize(d+vec2(.0001))*band*.035;ripple+=band*.25;if(p.w>1.5)distortion+=vec2(-d.y,d.x)*exp(-r*r*6.)*.11*(1.-age/2.5);}
  vec2 md=uv-u_pointer;float mouse=exp(-dot(md,md)*5.)*u_pointerForce;distortion+=vec2(-md.y,md.x)*mouse*.045;
  // A pane is an optical boundary inside the field. Edges guide energy and distort the same rays.
- float glass=0.,edge=0.,facet=0.;vec2 normal=vec2(0.);
- for(int i=0;i<4;i++){vec4 g=u_glass[i];if(g.z<=0.||g.w<=0.)continue;vec2 p=uv-g.xy;float d=boxSDF(p,g.zw);float inside=1.-smoothstep(-.012,.012,d),rim=exp(-abs(d)*85.);glass=max(glass,inside);edge=max(edge,rim);normal+=p*rim;vec2 cell=fract(p*vec2(8.,10.));float line=min(min(abs(cell.x-.5),abs(cell.y-.5)),abs(cell.x+cell.y-1.));facet=max(facet,(1.-smoothstep(.005,.025,line))*inside);}
- vec3 rd=ray(uv+distortion+normal*.024*glass),col=vec3(.014,.029,.046);
+ float glass=0.,edge=0.,facet=0.,formed=0.,cracks=0.;vec2 normal=vec2(0.);
+ for(int i=0;i<4;i++){
+  vec4 g=u_glass[i];if(g.z<=0.||g.w<=0.)continue;
+  float assembly=clamp(u_material[i],0.,1.),broken=1.-assembly;
+  vec2 p=uv-g.xy,local=p/max(g.zw,vec2(.01));
+  // Irregular triangular cells share the same coordinates as the optical pane.
+  vec2 grid=local*vec2(3.8,3.2),cell=floor(grid),f=fract(grid);
+  float seed=hash(cell+vec2(float(i)*11.,4.));
+  vec2 split=vec2(cos(seed*6.283),sin(seed*6.283))*broken*.095;
+  vec2 displaced=p+split;float d=boxSDF(displaced,g.zw);
+  float inside=1.-smoothstep(-.014,.014,d),rim=exp(-abs(d)*75.);
+  float seam=min(min(f.x,1.-f.x),min(f.y,1.-f.y));seam=min(seam,abs(f.x+f.y-1.)*.707);
+  float fracture=exp(-seam*34.)*broken*inside;
+  float fragmentMask=smoothstep(.015+broken*.085,.035+broken*.085,seam);
+  float piece=mix(fragmentMask,1.,assembly)*inside;
+  glass=max(glass,piece);formed=max(formed,inside*assembly);
+  edge=max(edge,rim*(.34+.66*assembly));
+  cracks=max(cracks,fracture);facet=max(facet,fracture*(.6+.4*seed));
+  normal+=(p*rim+split*piece)*(.45+.55*assembly);
+ }
+ vec3 rd=ray(uv+distortion+normal*.058*glass),col=vec3(.010,.021,.035);
  float opacity=0.;
  // Sample a genuine 3D ray through a recurring complex-number potential.
  for(int j=0;j<13;j++){
   float d=.65+float(j)*.55;
   vec3 pos=u_position+rd*d;
   float phi=potential(pos);
+  // A destination is a persistent concentration of the same field, not a separate image.
+  float basin=0.,shell=0.;
+  for(int a=0;a<2;a++){vec4 anchor=u_anchors[a];vec3 delta=pos-anchor.xyz;float radius=length(delta*vec3(1.,1.,.65));
+   float attract=anchor.w*exp(-radius*radius*.19);basin+=attract;
+   float wave=abs(radius-1.65-.24*sin(atan(delta.y,delta.x)*5.+phi*3.));
+   shell+=anchor.w*exp(-wave*9.)*exp(-abs(delta.z)*.42);}
+  basin=clamp(basin,0.,1.);
+  // Curved recursive isolines become closely spaced crystalline strata near a destination.
+  phi=mix(phi,phi*.7+.3*basin,basin*.46);
   float band=abs(fract(phi*8.5+.5)-.5);
-  float ridge=exp(-band*17.);
+  float ridge=exp(-band*23.);
   // Moving phase modulates brightness on the SAME isolines; no unrelated particle texture.
-  float coordinate=atan(pos.y,pos.x)*4.8+length(pos.xy)*3.1+pos.z*1.35;
+  float coordinate=atan(pos.y,pos.x)*4.8+length(pos.xy)*3.1+pos.z*1.35+phi*9.;
   float swimmer=pow(max(0.,sin(coordinate-u_time*1.45*u_motion)),13.);
-  float depthFade=exp(-d*.25),density=ridge*(.12+.26*swimmer)*depthFade;
+  float depthFade=exp(-d*.22),density=(ridge*(.073+.32*swimmer)+shell*ridge*.17)*depthFade;
   float intensity=density*(.95+.64*u_travel)*(1.-opacity*.55);
-  vec3 light=mix(u_accent,vec3(.78,.93,1.),swimmer*.66);
+  vec3 light=mix(u_accent,vec3(.78,.93,1.),swimmer*.72+basin*.10);
   col+=light*intensity;opacity=min(.85,opacity+density*.09);
  }
  // Recursive crystalline tissue condenses at the same optical boundaries.
  float shard=exp(-abs(sin(uv.x*11.+uv.y*7.+u_phase*8.)*sin(uv.y*12.-uv.x*4.))*28.);
- float formation=glass*edge+facet*(1.-u_lock)*.22;
- col+=u_accent*(shard*u_travel*.035+formation*.24+edge*.16);
- col=mix(col,col*.62+vec3(.022,.043,.059),glass*.45*u_lock);
+ float formation=glass*edge+facet*.52;
+ // Fine fracture seams carry luminous signals until the pane resolves into a polished edge.
+ float signal=.48+.52*sin(uv.x*17.+uv.y*11.-u_time*1.2);
+ col+=u_accent*(shard*u_travel*.018+formation*.30+edge*.22+cracks*signal*.18);
+ col=mix(col,col*.55+vec3(.018,.032,.045),formed*.58);
+ col+=vec3(.65,.84,.92)*edge*formed*.085;
  col+=u_accent*ripple*.35+vec3(.16,.26,.35)*mouse*.035;
  float vignette=1.-.30*smoothstep(.25,1.65,length(uv));frag=vec4(tone(col*vignette),1.);
 }
