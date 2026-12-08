@@ -23,7 +23,8 @@ jobs:
         with:
           node-version: '22'
       - run: npm test
-      - run: node --check assets/experience.js && node --check assets/preview.js && node --check assets/dimensional.js && node --check assets/infinite-fold.js && node --check assets/spatial.js && node --check substrate/main.js && node --check substrate/world.js && node --check substrate/shader.js && node --check art/main.js && node --check art/shader.js && node --check art/score.js && node --check art/interaction.js && node --check art/fields.js && node --check art/optics.js && node --check art/explore.js && node --check art/discovery.js && node --check art/spatial-memory.js && node --check art/ecology.js
+      - run: npm run build:shop
+      - run: node --check assets/experience.js && node --check assets/preview.js && node --check assets/dimensional.js && node --check assets/infinite-fold.js && node --check assets/spatial.js && node --check substrate/main.js && node --check substrate/world.js && node --check substrate/shader.js && node --check art/main.js && node --check art/engine.js && node --check shop/main.js && node --check shop/chambers.js && node --check scripts/build-shop.mjs && node --check art/shader.js && node --check art/score.js && node --check art/interaction.js && node --check art/fields.js && node --check art/optics.js && node --check art/explore.js && node --check art/discovery.js && node --check art/spatial-memory.js && node --check art/ecology.js
       - name: WebGL browser smoke test
         run: |
           python3 -m http.server 8765 --bind 127.0.0.1 > /tmp/substrate-server.log 2>&1 &
@@ -48,6 +49,9 @@ jobs:
           timeout 75 "$CHROME" --headless --no-sandbox --disable-dev-shm-usage --use-angle=swiftshader --enable-unsafe-swiftshader --force-prefers-reduced-motion --window-size=320,240 --virtual-time-budget=1500 --dump-dom 'http://127.0.0.1:8765/art/?movement=6&explore=1&connection=1' > /tmp/connection-dom.html 2> /tmp/connection-chrome.log || { tail -60 /tmp/connection-chrome.log; exit 1; }
           grep -q 'data-rendered="true"' /tmp/connection-dom.html && grep -q 'data-domain="7"' /tmp/connection-dom.html && grep -q 'data-nesting="1"' /tmp/connection-dom.html || { tail -60 /tmp/connection-chrome.log; exit 1; }
           echo "Connected Julia-to-dimensional entry passed"
+          timeout 75 "$CHROME" --headless --no-sandbox --disable-dev-shm-usage --use-angle=swiftshader --enable-unsafe-swiftshader --force-prefers-reduced-motion --window-size=640,480 --virtual-time-budget=1500 --dump-dom "http://127.0.0.1:8765/shop/?collection=tabletop-gaming" > /tmp/shop-dom.html 2> /tmp/shop-chrome.log || { tail -60 /tmp/shop-chrome.log; exit 1; }
+          grep -q 'data-rendered="true"' /tmp/shop-dom.html && grep -q 'data-shop-preview="ready"' /tmp/shop-dom.html && grep -q 'data-chamber="tabletop-gaming"' /tmp/shop-dom.html && grep -q 'The crystalline vault' /tmp/shop-dom.html || { tail -60 /tmp/shop-chrome.log; exit 1; }
+          echo "Shared-engine storefront chamber entry passed"
       - uses: actions/configure-pages@v5
       - run: |
           mkdir -p _site
@@ -55,6 +59,7 @@ jobs:
           cp -r assets _site/
           cp -r substrate _site/
           cp -r art _site/
+          cp -r shop _site/
           if [ -d media ]; then cp -r media _site/; fi
       - uses: actions/upload-pages-artifact@v3
         with:

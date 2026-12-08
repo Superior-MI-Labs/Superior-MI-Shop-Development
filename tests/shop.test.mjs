@@ -1,0 +1,5 @@
+import assert from 'node:assert/strict';import {chambers,chamberAt,byHandle,presentation,shopOrigin} from '../shop/chambers.js';import {acts} from '../art/score.js';
+assert.equal(chambers.length,6);assert.equal(new Set(chambers.map(c=>c.handle)).size,6);assert.equal(new Set(chambers.map(c=>c.movement)).size,6);
+for(const c of chambers){assert.equal(byHandle(c.handle),c);assert.ok(c.movement>=1&&c.movement<=acts.length);assert.equal(chamberAt(c.progress).chamber,c);assert.equal(chamberAt(c.progress).settle,1);assert.equal(chamberAt(c.progress,true),null);assert.ok(c.url.startsWith(shopOrigin+'/collections/'));assert.deepEqual(presentation({progress:c.progress,exploring:false}),{settle:1,tint:c.tint});assert.ok(chamberAt(c.progress+.0379).settle<.001)}
+assert.equal(chamberAt(0),null);assert.equal(chamberAt(1),null);assert.deepEqual(presentation({progress:.5,exploring:true}),{settle:0,tint:[0,0,0]});assert.equal(byHandle('unknown'),null);
+console.log('Six collection anchors, continuous arrival envelopes and commerce-free exploration passed');

@@ -19,6 +19,8 @@ uniform vec2 u_traceDir[16];
 uniform float u_chartPhase,u_chartActive,u_carrierVisible;
 uniform vec4 u_couplings,u_resonance,u_harmonic,u_morph,u_spatial;
 uniform float u_ecology;
+uniform float u_exhibit;
+uniform vec3 u_exhibitTint;
 uniform float u_lattice,u_phase,u_time,u_bend,u_zoom,u_dimension,u_julia,u_roll,u_force;
 mat2 rot(float a){return mat2(cos(a),sin(a),-sin(a),cos(a));}
 float hash(vec2 v){return fract(sin(dot(v,vec2(127.1,311.7)))*43758.5453);}
@@ -164,6 +166,8 @@ void main(){
  float juliaBridge=smoothstep(.5,.532,u_phase)*(1.-smoothstep(.59,.625,u_phase));
  vec2 fold=sin(uv.yx*3.+vec2(phase,-phase));
  vec2 shared=uv+fold*bridge*.12;
+ // A host may request a calm exhibition envelope; neutral for standalone art.
+ shared=mix(shared,uv,u_exhibit*.38);
  // Mirror cells bend into complex-plane petals, then unwind into the Julia field.
  vec2 folded=rot(.45*sin(phase))*shared;vec2 cell=abs(mod(folded+1.1,2.2)-1.1);
  shared+=mirrorBridge*.28*(rot(-.45*sin(phase))*cell-shared*.32);
@@ -287,6 +291,8 @@ void main(){
  vec2 st=uv*140.;float star=pow(hash(floor(st)),38.)*exp(-length(fract(st)-.5)*16.);col+=star*palette(phase)*.13;
  col+=palette(phase)*(.045*memory+.04*waveLight+.035*pm*rest+.085*chartEnergy+.035*resonance+.018*waveAmplitude)+landmarkLight;
  if(u_portal.w>.5){float pr=length((gl_FragCoord.xy*2.-u_res)/u_res.y-u_portal.xy);col+=palette(pr*8.+phase)*u_portal.z*exp(-abs(pr-.6)*12.)*.045;}
+ // A quiet optical chamber assembles from the same field, with a clear center.
+ if(u_exhibit>.001){vec2 screen=(gl_FragCoord.xy*2.-u_res)/u_res.y;float radial=length(screen*vec2(.78,1.));float a=atan(screen.y,screen.x);float boundary=radial-(.93+.055*cos(a*6.));float wall=exp(-abs(boundary)*17.);float ribs=exp(-abs(boundary-.12)*13.)*ridge(a*6.+phase,8.);float quiet=1.-smoothstep(.38,1.25,radial);col*=1.-u_exhibit*quiet*.78;col+=u_exhibit*u_exhibitTint*(wall*.14+ribs*.12);}
  float vig=1.-.38*smoothstep(.7,2.,length(uv));vec3 radiance=max(vec3(0.),col*vig*1.45);frag=vec4(u_hdr>.5?radiance:1.-exp(-radiance),1.);
 }
 `;

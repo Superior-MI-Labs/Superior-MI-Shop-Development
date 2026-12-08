@@ -82,5 +82,6 @@ export function createOptics(gl){
  function begin(){select(scene);bind(2,fields[front].tex);return hdr?1:0}
  function composite(optical){run(blur);let src=scene;for(let i=0;i<2;i++){const dst=blooms[i];select(dst);bind(3,src.tex);const u=blur.u;gl.uniform1i(u.image,3);gl.uniform2f(u.size,dst.w,dst.h);gl.uniform2f(u.axis,i===0?1:0,i===0?0:1);gl.uniform2f(u.texel,1/dst.w,1/dst.h);gl.uniform1f(u.extract,i===0?1:0);gl.uniform1f(u.hdr,hdr?1:0);gl.drawArrays(gl.TRIANGLES,0,3);src=dst}
   select(null);run(finish);bind(3,scene.tex);bind(4,blooms[1].tex);const u=finish.u;gl.uniform1i(u.scene,3);gl.uniform1i(u.bloom,4);gl.uniform2fv(u.size,sizes.scene);gl.uniform1f(u.hdr,hdr?1:0);gl.uniform1f(u.optical,optical);gl.drawArrays(gl.TRIANGLES,0,3)}
- return {resize,evolve,begin,composite,reset,get hdr(){return hdr}};
+ function dispose(){destroy(scene);blooms.forEach(destroy);fields.forEach(destroy);for(const p of [feedback,blur,finish])gl.deleteProgram(p.p);gl.deleteBuffer(buffer);gl.deleteVertexArray(vao);scene=null;blooms=[];fields=[];sizes=null}
+ return {resize,evolve,begin,composite,reset,dispose,get hdr(){return hdr}};
 }
