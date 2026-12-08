@@ -6,7 +6,9 @@ precision highp float;
 out vec4 frag;
 uniform vec2 u_res,u_pointer;
 uniform vec3 u_color,u_camera;
-uniform vec4 u_weights,u_pulse;
+uniform vec4 u_weights,u_pulses[4],u_wakes[12],u_gesture,u_motion;
+uniform vec2 u_wakeDir[12];
+uniform float u_influence,u_tool;
 uniform float u_lattice,u_phase,u_time,u_bend,u_zoom,u_dimension,u_julia,u_roll,u_force;
 mat2 rot(float a){return mat2(cos(a),sin(a),-sin(a),cos(a));}
 float hash(vec2 v){return fract(sin(dot(v,vec2(127.1,311.7)))*43758.5453);}
@@ -22,6 +24,10 @@ vec2 fractal(vec2 v){
 // Rotated coordinate slices of 4D, 5D and 6D hypercube edges.
 float hyperEdge(vec3 p,float phase){
  vec3 a=p,b=vec3(sin(p.z*.49+phase),sin(p.x*.53-phase),cos(p.y*.42+phase*.7));
+ float hand=u_influence*(u_motion.z+u_gesture.z*.7);
+ // Independent plane rotations make the dimensional slice respond to the hand, not just the camera.
+ vec2 extra=rot(u_gesture.x*.23*hand)*vec2(a.x,b.y);a.x=extra.x;b.y=extra.y;
+ extra=rot(u_gesture.y*.23*hand)*vec2(a.y,b.z);a.y=extra.x;b.z=extra.y;
  vec2 q=rot(phase*.7+.35)*vec2(a.x,b.x);a.x=q.x;b.x=q.y;
  q=rot(phase*.92+.65)*vec2(a.y,b.y);a.y=q.x;b.y=q.y;
  q=rot(phase*.53+1.1)*vec2(a.z,b.z);a.z=q.x;b.z=q.y;
@@ -34,35 +40,55 @@ float hyperEdge(vec3 p,float phase){
 }
 void main(){
  vec2 uv=(gl_FragCoord.xy*2.-u_res)/u_res.y;float t=u_time,phase=u_phase*6.2831853;
- vec2 mouse=uv-u_pointer;float pm=exp(-dot(mouse,mouse)*3.)*u_force;
- uv+=vec2(-mouse.y,mouse.x)*pm*.12;
- if(u_pulse.w>0.){vec2 d=uv-u_pulse.xy;float r=length(d),age=u_pulse.z;float wave=exp(-pow((r-age*.75)/.08,2.))*(1.-smoothstep(0.,2.6,age));uv+=d/max(.02,r)*wave*.075;if(u_pulse.w>1.5)uv+=vec2(-d.y,d.x)*exp(-r*r*3.)*.24*(1.-age/2.6);}
+ // Bounded directional wakes retain energy and act on all field operators.
+ vec2 mouse=uv-u_pointer;float pm=exp(-dot(mouse,mouse)*3.)*u_force*u_influence;
+ vec2 warp=vec2(0.);float memory=0.,waveLight=0.;
+ for(int i=0;i<12;i++){vec4 w=u_wakes[i];if(w.z<.005)continue;vec2 d=uv-w.xy,dir=u_wakeDir[i];float len=length(dir);vec2 axis=dir/max(.01,len);float along=dot(d,axis),crossing=dot(d,vec2(-axis.y,axis.x));
+  float energy=w.z*exp(-crossing*crossing*32.-along*along*5.);memory+=energy;
+  warp+=axis*energy*.038+vec2(-d.y,d.x)*energy*.048;}
+ float hand=u_gesture.z,rest=u_gesture.w;
+ // A held pointer gradually forms a local gravitational well or an outward pressure field.
+ float radial=u_tool<.5?1.:u_tool>1.5?-1.:0.;
+ warp+=vec2(-mouse.y,mouse.x)*pm*(.12+.22*hand)+mouse*radial*pm*(.06+.34*hand);
+ warp+=u_gesture.xy*pm*.025+mouse*pm*rest*.035;
+ for(int i=0;i<4;i++){vec4 p=u_pulses[i];if(p.w<.5)continue;vec2 d=uv-p.xy;float r=length(d),age=p.z;float wave=exp(-pow((r-age*.75)/.08,2.))*(1.-smoothstep(0.,2.6,age));warp+=d/max(.02,r)*wave*.075*u_influence;waveLight+=wave*u_influence;if(p.w>1.5)warp+=vec2(-d.y,d.x)*exp(-r*r*3.)*.24*(1.-age/2.6)*u_influence;}
+ uv+=clamp(warp*u_influence,vec2(-.38),vec2(.38));
+ memory=clamp(memory*u_influence,0.,1.5);
+
  uv=rot(u_roll)*uv;vec2 center=vec2(.17*sin(phase*2.),.10*cos(phase));
  vec2 lens=uv-center;float radius=length(lens),ang=atan(lens.y,lens.x),g=abs(u_bend)*u_weights.y;
  float horizon=.13+.48*g;float grav=g/(radius*radius+.16);
  vec2 bent=rot(u_bend*grav*.78)*lens*(1.+u_bend*grav*.32)+center;uv=mix(uv,bent,g);
- vec3 col=vec3(.003,.009,.021);float depth=sin(phase)*9.,flow=t*.25,op=0.;
+ vec3 col=vec3(.003,.009,.021);float depth=sin(phase)*9.+u_motion.x*.72*u_influence,flow=t*.25,op=0.;
+ // The Julia-to-lattice bridge shares a coordinate deformation before either density is evaluated.
+ float bridge=smoothstep(.59,.65,u_phase)*(1.-smoothstep(.76,.83,u_phase));
+ vec2 fold=sin(uv.yx*3.+vec2(phase,-phase));
+ vec2 shared=uv+fold*bridge*.12;
  for(int i=0;i<16;i++){
   float z=.48+float(i)*.45;
-  vec3 p=vec3(uv*z+u_camera.xy*.48+vec2(sin(depth+z*.7),cos(depth*.7+z*.5))*.32,z+u_camera.z*3.);
+  vec3 p=vec3(shared*z+u_camera.xy*.48+vec2(sin(depth+z*.7),cos(depth*.7+z*.5))*.32,z+u_camera.z*3.);
   p.xy=rot(.19*sin(p.z*.75+phase))*p.xy;
+ p.xy+=bridge*.13*sin(p.yx*2.1+p.z*.35);
   float r=length(p.xy),a=atan(p.y,p.x);
   float rp=a*7.+r*1.45-p.z*.88+sin(a*3.+p.z*.46)*1.15;
   float ribbon=ridge(rp,7.5)*(.23+.77*exp(-pow((r-1.5-.35*sin(p.z*.8+phase))/1.8,2.)));
   float thread=ridge(rp*3.+.17*sin(p.z*2.),15.)*.25;
   float packet=pow(.5+.5*sin(p.z*4.1+r*2.6+a*2.-flow*4.),9.);
+ packet=clamp(packet+memory*.18+pm*u_motion.y*.12,0.,1.);
   vec3 m=p;float edges=0.,planes=0.;
   for(int j=0;j<3;j++){m=abs(mod(m+1.45,2.9)-1.45)-vec3(.72);m.xy=rot(.32+sin(phase)*.12)*m.xy;float e=min(min(length(m.xy),length(m.xz)),length(m.yz));edges+=exp(-e*22.)/float(j+1);planes+=exp(-min(abs(m.x),abs(m.y))*18.)*.17;}
   vec3 h=mod(p+1.6,3.2)-1.6;float lattice=exp(-hyperEdge(h,sin(phase)*2.+p.z*.18)*13.);
+ // Fine recursive subcells emerge during movements 6–7, at a restrained strength.
+ if(bridge>.001){vec3 nested=mod(h*2.1+1.6,3.2)-1.6;lattice+=bridge*.22*exp(-hyperEdge(nested,sin(phase)*2.+p.z*.18+.7)*19.);}
   float signal=pow(.5+.5*sin((p.x+p.y+p.z)*5.-flow*5.),12.);
   float fog=exp(-z*.25),fluid=u_weights.x*(ribbon*(.19+packet*.63)+thread*.10),crystal=u_weights.z*(edges*(.16+signal*.37)+planes*.20),hyper=u_lattice*lattice*(.21+signal*.68);
   vec3 c=mix(palette(rp*.22+z*.42),spectral(a+z*.65+phase)*.85,.17+u_weights.z*.23);
   col+=c*(fluid+crystal+hyper)*fog*(1.-op*.22);op=min(1.,op+(fluid+crystal+hyper)*.08);
  }
  if(u_weights.w>.002){
-  vec2 q=rot(phase*.45)*uv*exp(-u_zoom);vec2 f=fractal(q);float n=f.x;
+  vec2 q=rot(phase*.45)*shared*exp(-u_zoom);vec2 f=fractal(q);float n=f.x;
   float contour=ridge(n*2.2,4.7),fine=ridge(n*7.6,10.),inside=smoothstep(50.,52.,n);
-  float stream=pow(.5+.5*sin(n*.65+log(max(.001,length(q)))*7.-t*.75),10.);
+  float stream=clamp(pow(.5+.5*sin(n*.65+log(max(.001,length(q)))*7.-t*.75),10.)+memory*.20,0.,1.);
   float rim=exp(-f.y*26.)*.5;
   vec3 fc=palette(n*.31)*(.10+.68*contour+.22*fine+.9*stream*contour+rim)+spectral(n*.16+phase)*rim*.55;fc*=1.-inside*.88;
   col=mix(col*.62,fc+col*.30,u_weights.w*.87);
@@ -72,6 +98,7 @@ void main(){
  col+=spectral(ang*1.5+radius*8.+phase)*ring*arc*1.4+palette(ang)*ring2*.42;
  col*=1.-(1.-smoothstep(horizon*.65,horizon*.98,radius))*g*.96;
  vec2 st=uv*140.;float star=pow(hash(floor(st)),38.)*exp(-length(fract(st)-.5)*16.);col+=star*palette(phase)*.13;
+ col+=palette(phase)*(.045*memory+.04*waveLight+.035*pm*rest);
  float vig=1.-.38*smoothstep(.7,2.,length(uv));col=pow(1.-exp(-max(vec3(0.),col*vig*1.45)),vec3(.84));frag=vec4(col,1.);
 }
 `;
