@@ -14,3 +14,11 @@ for(const [a,b] of edges)assert.equal(vertices[a].filter((v,i)=>v!==vertices[b][
 const v=[1,2,3,4],rot=rotate4(v,0,3,1.7);assert.ok(Math.abs(Math.hypot(...rot)-Math.hypot(...v))<1e-10);
 for(let n=0;n<=100;n++){const p=n/100;for(const v of vertices)assert.ok(project4(v,p).every(Number.isFinite));assert.ok(Object.values(passageState(p)).every(Number.isFinite));for(const mode of ['fold','mirror','orbit'])assert.ok(!/NaN|Infinity/.test(geometry(mode,p)))}
 assert.notEqual(geometry('fold',0),geometry('fold',1));assert.ok(passageState(.5).zoom>passageState(0).zoom);assert.equal(Math.abs(foldOffset(.5).x),0);assert.equal(foldOffset(.5).scale,1);assert.ok(Math.abs(foldOffset(0,1,true).z)<=Math.abs(foldOffset(0,1).z));console.log('4D topology, projection, optical passage and reading-zone tests passed');
+
+import {chamberLock,arrivalPhase,opticalField,glassFragments,fragmentPose} from '../assets/dimensional.js';
+assert.equal(chamberLock(0,800,340,800),1);assert.equal(chamberLock(400,800,340,800),0);
+assert.equal(arrivalPhase(800,500,800),0);assert.equal(arrivalPhase(0,500,800),1);
+const sheet=glassFragments();assert.equal(sheet.length,40);
+const area=sheet.reduce((n,s)=>{const [a,b,c]=s.points;return n+Math.abs((b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]))/2},0);assert.ok(Math.abs(area-800*420)<1e-7);
+for(const s of sheet){const done=fragmentPose(s,1);assert.equal(Math.abs(done.x),0);assert.equal(Math.abs(done.y),0);assert.equal(Math.abs(done.angle),0);assert.equal(done.scale,1);for(let i=0;i<=20;i++)assert.ok(Object.values(fragmentPose(s,i/20,i/20)).every(Number.isFinite))}
+const scene={x:200,y:200,radius:100,lock:0,energy:1,mode:'fold'};assert.ok(opticalField(100,200,.8,scene).vx>0);assert.deepEqual(opticalField(200,200,.8,scene),{vx:0,vy:0});assert.ok(Math.abs(opticalField(100,200,.8,{...scene,lock:1}).vx)<Math.abs(opticalField(100,200,.8,scene).vx));console.log('Glass tessellation, reversible assembly, chamber lock and integrated current field tests passed');

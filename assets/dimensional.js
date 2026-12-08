@@ -29,3 +29,31 @@ export function geometry(mode,p){
  }
  return segments.join(' ');
 }
+
+// Shared scene contract: the passage hands its field and geometry to a stable chamber.
+export function chamberLock(top,bottom,focus,viewport){const ramp=Math.max(40,viewport*.16);return smooth(Math.min(focus-top,bottom-focus)/ramp)}
+export function arrivalPhase(top,height,viewport){return smooth((viewport-top)/Math.max(1,Math.min(height*.8,viewport*.68)))}
+export function opticalField(x,y,z,scene){
+ const dx=scene.x-x,dy=scene.y-y,d=Math.hypot(dx,dy);if(d<.001)return {vx:0,vy:0};
+ const r=Math.max(80,scene.radius),fall=Math.max(0,1-d/(r*2.6)),lock=clamp(scene.lock),energy=clamp(scene.energy),ring=Math.max(0,1-Math.abs(d-r)/(r*.8));
+ const pull=(1-lock)*energy*fall*(scene.mode==='fold'?2.6:1.3),swirl=(energy*(1-lock)*fall+lock*ring*.48)*(scene.mode==='orbit'?2.5:1.5);
+ const mirror=scene.mode==='mirror'?(1-lock)*energy*.75*Math.sin((x-scene.x)/r*5):0;
+ return {vx:(dx/d*pull-dy/d*swirl+mirror)*(.5+z),vy:(dy/d*pull+dx/d*swirl)*(.5+z)};
+}
+// A deterministic triangulated sheet: shared edges, no randomly changing pieces.
+export function glassFragments(cols=5,rows=4){
+ const nodes=Array.from({length:rows+1},(_,j)=>Array.from({length:cols+1},(_,i)=>{
+ const x=i/cols*800,y=j/rows*420;
+ return [x+(i>0&&i<cols?Math.sin(i*15+j*23)*35:0),y+(j>0&&j<rows?Math.cos(i*21+j*13)*26:0)]}));
+ const shards=[];for(let j=0;j<rows;j++)for(let i=0;i<cols;i++){
+ const a=nodes[j][i],b=nodes[j][i+1],c=nodes[j+1][i],d=nodes[j+1][i+1];
+ for(const points of ((i+j)%2?[[a,b,c],[b,d,c]]:[[a,b,d],[a,d,c]])){
+ const cx=points.reduce((n,p)=>n+p[0],0)/3,cy=points.reduce((n,p)=>n+p[1],0)/3;
+ shards.push({points,cx,cy,index:shards.length})}}
+ return shards;
+}
+export function fragmentPose(shard,assembly,phase=0,compact=false){
+ const t=clamp(assembly),s=1-smooth(t),k=compact?.45:1,dx=shard.cx-400,dy=shard.cy-210;
+ const turn=(shard.index%2?1:-1),q=project4([dx/400,dy/210,.3,turn*.7],phase);
+ return {x:(dx*.55+q[0]*155+Math.sin(shard.index*2.1)*65)*s*k,y:(dy*.6+q[1]*100+Math.cos(shard.index*1.7)*55)*s*k,angle:turn*(38+shard.index%5*12)*s*k,scale:1-s*.32,opacity:.08+.68*smooth(t)};
+}

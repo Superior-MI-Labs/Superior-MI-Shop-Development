@@ -1,5 +1,5 @@
 import {mountExperience} from './experience.js';
-import {geometry} from './dimensional.js';
+import {geometry,glassFragments} from './dimensional.js';
 const store='https://eduvhf-zd.myshopify.com';
 const e=(tag,cls,text)=>{const el=document.createElement(tag);if(cls)el.className=cls;if(text)el.textContent=text;return el};
 function anchor(label,href,cls){const a=e('a',cls,label);a.href=href;return a}
@@ -9,19 +9,21 @@ const passageSpecs=[
  {mode:'mirror',label:'02 / REFLECTION',title:'Look a little closer.',description:'Individual details make the ordinary extraordinary.',accent:'#526b92'},
  {mode:'orbit',label:'03 / CONNECTION',title:'Everything connects.',description:'Find the details that bring your own style together.',accent:'#98724e'}
 ];
-function makePassage(spec){const section=e('section','passage');section.dataset.passage=spec.mode;section.style.setProperty('--passage-accent',spec.accent);
+function makeGlassSheet(){const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');svg.setAttribute('viewBox','0 0 800 420');svg.setAttribute('preserveAspectRatio','none');svg.setAttribute('class','fragment-sheet');svg.setAttribute('data-fragment-sheet','');svg.setAttribute('aria-hidden','true');
+ for(const s of glassFragments()){const p=document.createElementNS(ns,'polygon');p.setAttribute('points',s.points.map(q=>q.join(',')).join(' '));p.setAttribute('class','fragment facet-'+s.index%5);svg.append(p)}return svg}
+function makePassage(spec){const section=e('section','passage');section.dataset.passage=spec.mode;section.dataset.scene='';section.dataset.accent=spec.accent;section.style.setProperty('--passage-accent',spec.accent);
  const visual=e('div','passage-visual');visual.setAttribute('aria-hidden','true');const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');svg.setAttribute('viewBox','0 0 800 420');svg.setAttribute('preserveAspectRatio','xMidYMid meet');
  for(const cls of ['passage-echo','passage-path']){const p=document.createElementNS(ns,'path');p.setAttribute('class',cls);p.setAttribute('d',geometry(spec.mode,.5));svg.append(p)}
- visual.append(e('div','passage-halo'),svg,e('div','passage-lens'));const caption=e('div','passage-caption glass etched');caption.append(e('p','eyebrow',spec.label),e('h2',null,spec.title),e('p',null,spec.description));section.append(visual,caption);return section}
+ visual.append(e('div','passage-halo'),svg,e('div','passage-lens'));section.append(makeGlassSheet());const caption=e('div','passage-caption glass etched');caption.append(e('p','eyebrow',spec.label),e('h2',null,spec.title),e('p',null,spec.description));section.append(visual,caption);return section}
 async function init(){
  const response=await fetch(new URL('./collections.json',import.meta.url));if(!response.ok)throw Error('Fixtures unavailable');const collections=await response.json();
  const scenes=document.querySelector('#scenes'),nav=document.querySelector('#chapters');scenes.replaceChildren();
  for(const [i,c] of collections.entries()){if(!c.products?.length)continue;const number=String(i+1).padStart(2,'0'),link=anchor('','#'+c.id);link.append(e('small',null,number),e('span',null,c.label));nav.append(link);
  const passage=passageSpecs[i%passageSpecs.length];scenes.append(makePassage(passage));
- const chapter=e('section','chapter');chapter.id=c.id;chapter.dataset.scene='';chapter.dataset.accent=c.accent;chapter.style.setProperty('--chapter-accent',c.accent);
+ const chapter=e('section','chapter');chapter.id=c.id;chapter.dataset.scene='';chapter.dataset.accent=c.accent;chapter.dataset.mode=passage.mode;chapter.style.setProperty('--chapter-accent',c.accent);
  const heading=e('div','chapter-heading');heading.append(e('p','eyebrow','COLLECTION / '+number),e('span',null,c.label.toUpperCase()));chapter.append(heading);
  const showcase=e('div','showcase'),copy=e('div','showcase-copy glass etched');copy.dataset.plane='description';copy.dataset.side=String(i%2?1:-1);copy.append(e('p','eyebrow',c.label.toUpperCase()),e('h2',null,c.title),e('p',null,c.description),anchor('Shop '+c.label+' ↗',store+'/collections/'+c.catalog,'primary'));
- const stage=e('div','feature-stage glass'),media=e('div');stage.dataset.plane='feature';stage.dataset.side=String(i%2?-1:1);stage.append(media);const stageLabel=e('span','stage-caption','01 / '+String(c.products.length).padStart(2,'0'));stage.append(stageLabel);const copySlot=e('div','plane-slot copy-slot'),stageSlot=e('div','plane-slot stage-slot');copySlot.append(copy);stageSlot.append(stage);showcase.append(copySlot,stageSlot);showcase.dataset.direction=String(i%2);chapter.append(showcase);
+ const stage=e('div','feature-stage glass'),media=e('div');stage.dataset.plane='feature';stage.dataset.side=String(i%2?-1:1);stage.append(media);stage.append(e('span','glass-reflection'));const stageLabel=e('span','stage-caption','01 / '+String(c.products.length).padStart(2,'0'));stage.append(stageLabel);const copySlot=e('div','plane-slot copy-slot'),stageSlot=e('div','plane-slot stage-slot');copySlot.append(copy);stageSlot.append(stage);showcase.append(makeGlassSheet(),copySlot,stageSlot);showcase.dataset.direction=String(i%2);chapter.append(showcase);
  const info=e('div','feature-info glass'),infoCopy=e('div'),name=e('h3'),price=e('span','feature-price');infoCopy.append(name,e('p',null,'Illustrative product · not for sale'));info.append(infoCopy,price);info.dataset.plane='detail';info.dataset.side=String(i%2?-1:1);const infoSlot=e('div','plane-slot info-slot');infoSlot.append(info);chapter.append(infoSlot);
  const productHeader=e('div','product-header');productHeader.append(e('p','eyebrow','EXPLORE THE STYLES'),e('span','sample','SELECT TO INSPECT'));chapter.append(productHeader);
  const products=e('div','products'),buttons=[];let selected=-1;
