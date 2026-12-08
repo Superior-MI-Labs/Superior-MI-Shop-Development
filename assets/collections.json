@@ -22,7 +22,15 @@
         "price": "14.99",
         "image": "https://cdn.shopify.com/s/files/1/0926/5994/1398/files/002e9b5548bfbb33597e7471a0a2b894.png?v=13110477"
       }
-    ]
+    ],
+    "realm": "The Arcane Vault",
+    "number": "I",
+    "symbol": "◇",
+    "subtitle": "Relics of the tabletop",
+    "lore": "Every great story starts with a roll. Follow the emerald light into a collection of dice and tabletop treasures.",
+    "art": "assets/scenes/arcane.svg",
+    "clip": "media/arcane.mp4",
+    "catalog": "tabletop-gaming"
   },
   {
     "id": "apparel",
@@ -42,7 +50,15 @@
         "price": "65.00",
         "image": "https://cdn.shopify.com/s/files/1/0926/4031/3366/files/3cabc589fb1d2550ec01a6a97b5ba069.png?v=13065990"
       }
-    ]
+    ],
+    "realm": "The Outfitter",
+    "number": "II",
+    "symbol": "✦",
+    "subtitle": "Dress for your own journey",
+    "lore": "Beyond the familiar road, discover clothing with a little more character.",
+    "art": "assets/scenes/outfitter.svg",
+    "clip": "media/outfitter.mp4",
+    "catalog": "apparel"
   },
   {
     "id": "accessories",
@@ -62,6 +78,14 @@
         "price": "45.00",
         "image": "https://cdn.shopify.com/s/files/1/0926/4031/3366/files/1dd8357f5bccb8990a24e2d907450772.png?v=13208242"
       }
-    ]
+    ],
+    "realm": "The Copper Forge",
+    "number": "III",
+    "symbol": "⬡",
+    "subtitle": "Details with character",
+    "lore": "Where warm metal, old-world silhouettes and personal style meet.",
+    "art": "assets/scenes/forge.svg",
+    "clip": "media/forge.mp4",
+    "catalog": "accessories"
   }
 ]

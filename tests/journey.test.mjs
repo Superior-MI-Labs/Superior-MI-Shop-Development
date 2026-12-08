@@ -1,0 +1,2 @@
+import assert from 'node:assert/strict';import {toggleSaved,chooseDestination,sanitizeIds,itemId} from '../assets/journey.js';
+assert.deepEqual(toggleSaved([],'a'),['a']);assert.deepEqual(toggleSaved(['a','b'],'a'),['b']);assert.deepEqual(sanitizeIds(['a','a',null,'x'],['a']),['a']);assert.deepEqual(sanitizeIds(null,['a']),[]);assert.equal(chooseDestination(['a','b'],['a'],()=>0),'b');assert.equal(chooseDestination(['a','b'],['a','b'],()=>.99),'b');assert.equal(chooseDestination([],[],()=>0),null);assert.equal(itemId('tabletop',2),'tabletop:2');

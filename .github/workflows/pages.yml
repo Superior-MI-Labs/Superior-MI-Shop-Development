@@ -22,7 +22,7 @@ jobs:
         with:
           node-version: '22'
       - run: npm test
-      - run: node --check assets/experience.js && node --check assets/preview.js
+      - run: node --check assets/experience.js && node --check assets/preview.js && node --check assets/journey.js
       - uses: actions/configure-pages@v5
       - run: |
           mkdir -p _site
