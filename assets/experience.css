@@ -101,3 +101,15 @@ body[data-paused=true] .passage-visual,body[data-paused=true] .passage-visual sv
 @media(max-width:850px){.passage{min-height:clamp(290px,56svh,460px);overflow:clip}.passage .fragment-sheet{inset:5%;width:90%;height:90%}.passage-caption{max-width:290px}.glass-reflection{opacity:.6}}
 @media(prefers-reduced-motion:reduce){.fragment-sheet{display:none}.glass-reflection{display:none}}
 body[data-paused=true] .fragment-sheet,body[data-paused=true] .glass-reflection{display:none}
+
+/* Infinite Fold: mathematical field is the hero, optical geometry becomes a faint echo. */
+.environment .ambient{background:radial-gradient(ellipse at 62% 46%,color-mix(in srgb,var(--accent) 45%,#0a1520),transparent 75%),linear-gradient(155deg,#111f2a,#07111b)}
+.passage{min-height:clamp(430px,86svh,820px)}
+.passage-visual{opacity:calc(var(--passage-fade)*.55);mask-image:radial-gradient(ellipse,#000 12%,#000b 55%,transparent 85%)}
+.passage .fragment-sheet{opacity:.6}
+.passage-caption{background:linear-gradient(135deg,#b6dfea13,#0e1d28b3);border-radius:3px;max-width:370px}
+.passage-caption h2{font-weight:450;letter-spacing:-.06em;font-size:clamp(28px,4.3vw,57px)}
+.passage-caption .eyebrow{letter-spacing:.25em;font-size:10px}
+.chapter[data-locked=true] .showcase-copy,.chapter[data-locked=true] .feature-stage{background-color:#10202be8}
+.hero-art{background:radial-gradient(ellipse at center,#a3d1e512,transparent 64%),#0e1d2855}
+@media(max-width:850px){.passage{min-height:clamp(300px,58svh,480px)}.passage-caption h2{font-size:clamp(28px,6vw,42px)}}

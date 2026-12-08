@@ -5,9 +5,9 @@ const e=(tag,cls,text)=>{const el=document.createElement(tag);if(cls)el.classNam
 function anchor(label,href,cls){const a=e('a',cls,label);a.href=href;return a}
 function img(src,alt){const el=e('img');el.src=src;el.alt=alt;el.loading='lazy';el.width=600;el.height=600;el.addEventListener('error',()=>el.replaceWith(e('span','image-fallback','Product image unavailable')),{once:true});return el}
 const passageSpecs=[
- {mode:'fold',label:'01 / THE CURRENT',title:'Follow the current.',description:'A different perspective reveals new possibilities.',accent:'#315e78'},
- {mode:'mirror',label:'02 / REFLECTION',title:'Look a little closer.',description:'Individual details make the ordinary extraordinary.',accent:'#526b92'},
- {mode:'orbit',label:'03 / CONNECTION',title:'Everything connects.',description:'Find the details that bring your own style together.',accent:'#98724e'}
+ {mode:'fold',label:'01 / THE CURRENT',title:'Infinity begins within.',description:'Follow the light as it folds into ever smaller worlds.',accent:'#315e78'},
+ {mode:'mirror',label:'02 / REFLECTION',title:'A reflection of infinity.',description:'One pattern becomes another. Every detail belongs to the whole.',accent:'#526b92'},
+ {mode:'orbit',label:'03 / CONNECTION',title:'All things converge.',description:'Across the current, form emerges from motion.',accent:'#98724e'}
 ];
 function makeGlassSheet(){const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');svg.setAttribute('viewBox','0 0 800 420');svg.setAttribute('preserveAspectRatio','none');svg.setAttribute('class','fragment-sheet');svg.setAttribute('data-fragment-sheet','');svg.setAttribute('aria-hidden','true');
  for(const s of glassFragments()){const p=document.createElementNS(ns,'polygon');p.setAttribute('points',s.points.map(q=>q.join(',')).join(' '));p.setAttribute('class','fragment facet-'+s.index%5);svg.append(p)}return svg}
