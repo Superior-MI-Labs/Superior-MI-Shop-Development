@@ -21,7 +21,7 @@ uniform vec4 u_couplings,u_resonance,u_harmonic,u_morph,u_spatial;
 uniform float u_ecology;
 uniform float u_exhibit;
 uniform vec3 u_exhibitTint;
-uniform vec4 u_exhibitStyle,u_exhibitAnchors[3];
+uniform vec4 u_exhibitStyle,u_exhibitAnchors[3],u_exhibitFocus;
 uniform float u_lattice,u_phase,u_time,u_bend,u_zoom,u_dimension,u_julia,u_roll,u_force;
 mat2 rot(float a){return mat2(cos(a),sin(a),-sin(a),cos(a));}
 float hash(vec2 v){return fract(sin(dot(v,vec2(127.1,311.7)))*43758.5453);}
@@ -306,6 +306,7 @@ void main(){
    vec4 anchor=u_exhibitAnchors[j];if(min(anchor.z,anchor.w)<.001)continue;
    vec2 p=(screen-anchor.xy)/max(anchor.zw,vec2(.03));
    float arrive=smoothstep(.12,.88,u_exhibit),form=smoothstep(.32,.95,u_exhibit);
+   float focus=step(.002,min(u_exhibitFocus.z,u_exhibitFocus.w))*exp(-dot(anchor.xy-u_exhibitFocus.xy,anchor.xy-u_exhibitFocus.xy)*18.)*smoothstep(.0,.10,u_exhibitFocus.z);
    // A coherent plinth grows upward from a luminous elliptical floor intersection.
    vec2 base=vec2(p.x,(p.y+.77)*4.);
    float e=length(base*vec2(1.08,1.)),ring=exp(-abs(e-.82)*19.);
@@ -318,7 +319,9 @@ void main(){
    vec3 light=u_exhibitTint*(ring*.40*arrive+(side+plate)*.27*form+facet*.21*form*u_exhibitStyle.z);
    float lift=exp(-abs(p.y+.77)*5.)*exp(-p.x*p.x*2.5);
    float arcs=exp(-abs(length(vec2(p.x,p.y+.05))-.86)*16.)*ridge(atan(p.y+.05,p.x)*sides+float(j)*.7,8.);
-   col+=light+u_exhibitTint*(lift*.065*arrive+arcs*.10*arrive*u_exhibitStyle.w);
+   // When a surface is approached, the same material develops a nested optical aperture.
+   float iris=exp(-abs(length(p*vec2(1.,.83))-.91)*20.);float fiber=ridge(atan(p.y,p.x)*sides+log(max(.04,length(p)))*3.-t*.22,12.);
+   col+=light*(1.+focus*.55)+u_exhibitTint*(lift*.065*arrive+arcs*.10*arrive*u_exhibitStyle.w+focus*arrive*(iris*.16+fiber*exp(-abs(length(p)-1.1)*8.)*.09));
   }
  }
  float vig=1.-.38*smoothstep(.7,2.,length(uv));vec3 radiance=max(vec3(0.),col*vig*1.45);frag=vec4(u_hdr>.5?radiance:1.-exp(-radiance),1.);

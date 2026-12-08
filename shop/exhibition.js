@@ -1,3 +1,4 @@
+import {exhibitionCount} from './chambers.js';
 // Accessible product presentation. Render only on collection changes, never per frame.
 export function mountExhibition(panel,dialog){
  const slots=[...panel.querySelectorAll('.exhibit-slot')],notice=panel.querySelector('#catalog-notice');
@@ -13,9 +14,9 @@ export function mountExhibition(panel,dialog){
  function render(state){
   close();products=state.products;
   notice.textContent=state.status==='empty'?'This collection is currently empty.':state.status==='unavailable'?'Catalog not connected in this preview. Browse the collection in Shopify.':'Select an item to inspect it, or open the full collection.';
-  panel.dataset.catalogStatus=state.status;
+  panel.dataset.catalogStatus=state.status;const count=exhibitionCount(state);panel.dataset.displayCount=String(count);
   slots.forEach((slot,i)=>{
-   const p=products[i],stage=slot.querySelector('.exhibit-stage'),button=slot.querySelector('.exhibit-inspect'),img=button.querySelector('img'),name=slot.querySelector('.exhibit-name'),money=slot.querySelector('.exhibit-price');
+   slot.hidden=i>=count;const p=products[i],stage=slot.querySelector('.exhibit-stage'),button=slot.querySelector('.exhibit-inspect'),img=button.querySelector('img'),name=slot.querySelector('.exhibit-name'),money=slot.querySelector('.exhibit-price');
    button.hidden=!p;stage.classList.toggle('occupied',!!p);name.textContent=p?.title??String(i+1).padStart(2,'0')+' / Reserved surface';money.textContent=p?.priceLabel??'';money.hidden=!p?.priceLabel;
    if(p){button.setAttribute('aria-label','Inspect '+p.title);img.hidden=!p.image;if(p.image){img.src=p.image;img.alt=p.alt}else{img.removeAttribute('src');img.alt=''}button.querySelector('.no-image').hidden=!!p.image;button.onclick=()=>inspect(p,button)}else{img.removeAttribute('src');img.alt='';button.onclick=null;button.removeAttribute('aria-label')}
   });

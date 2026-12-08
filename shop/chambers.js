@@ -1,5 +1,6 @@
 // Presentation metadata only. Shopify retains catalog, prices, availability and fulfillment.
 import {acts} from '../art/score.js';
+import {connections} from '../art/explore.js';
 export const shopOrigin='https://eduvhf-zd.myshopify.com';
 export const chambers=Object.freeze([
  {handle:'tabletop-gaming',name:'Tabletop & Gaming',title:'The crystalline vault',description:'Objects for the stories you bring to life.',movement:4,style:[6,.08,.85,.8],tint:[.30,.75,.64]},
@@ -27,4 +28,30 @@ export function surfaceAnchors(rects,width,height){
 export function displayPresentation(state,rects,width,height){
  const a=chamberAt(state.progress,state.exploring);
  return a?{...presentation(state),style:a.chamber.style,anchors:surfaceAnchors(rects,width,height)}:{...presentation(state),style:[0,0,0,0],anchors:new Float32Array(DISPLAY_CAP*4)};
+}
+
+// Derive collection pathways from the existing directed mathematical graph.
+// BFS terminates at a collection; no separately maintained commerce graph.
+export function connectedChambers(handle,limit=2){
+ const start=byHandle(handle);if(!start)return [];
+ const visited=new Set([start.movement-1]),queue=[[start.movement-1,[]]],found=[];
+ while(queue.length&&found.length<limit){
+  const [domain,path]=queue.shift();
+  for(const [next,label] of connections[domain]??[]){
+   if(visited.has(next))continue;visited.add(next);const route=[...path,{domain:next,label}];
+   const dest=chambers.find(c=>c.movement-1===next);
+   if(dest){found.push({chamber:dest,path:route});if(found.length>=limit)break}
+   else queue.push([next,route]);
+  }
+ }
+ return found;
+}
+export function exhibitionCount(state){
+ if(state.status==='ready')return Math.min(DISPLAY_CAP,state.products.length);
+ return state.status==='empty'?0:DISPLAY_CAP;
+}
+// Focus is a generic optical surface index. Missing surfaces remain neutral.
+export function surfaceFocus(rects,index,width,height){
+ if(!Number.isInteger(index)||index<0||index>=DISPLAY_CAP)return [0,0,0,0];
+ const r=surfaceAnchors(rects,width,height);return Array.from(r.slice(index*4,index*4+4));
 }
