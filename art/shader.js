@@ -1,0 +1,77 @@
+export const vertexSource=`#version 300 es
+in vec2 a_position;void main(){gl_Position=vec4(a_position,0.,1.);}
+`;
+export const fragmentSource=`#version 300 es
+precision highp float;
+out vec4 frag;
+uniform vec2 u_res,u_pointer;
+uniform vec3 u_color,u_camera;
+uniform vec4 u_weights,u_pulse;
+uniform float u_lattice,u_phase,u_time,u_bend,u_zoom,u_dimension,u_julia,u_roll,u_force;
+mat2 rot(float a){return mat2(cos(a),sin(a),-sin(a),cos(a));}
+float hash(vec2 v){return fract(sin(dot(v,vec2(127.1,311.7)))*43758.5453);}
+float ridge(float x,float k){return exp(-abs(sin(x))*k);}
+vec3 palette(float x){return mix(u_color,vec3(.75,.89,1.),.42+.27*sin(x));}
+vec3 spectral(float x){return .55+.45*cos(x+vec3(0.,1.7,3.4));}
+vec2 fractal(vec2 v){
+ vec2 c=mix(vec2(-.743643887,.131825904)+v*1.55,vec2(-.745,.113)+vec2(.07*sin(u_phase*6.283),.05*cos(u_phase*6.283)),u_julia);
+ vec2 z=v*u_julia;float trap=10.,n=52.;
+ for(int i=0;i<52;i++){z=vec2(z.x*z.x-z.y*z.y,2.*z.x*z.y)+c;float d=dot(z,z);trap=min(trap,abs(length(z)-.7));if(d>64.){n=float(i)+1.-log2(max(.001,log(sqrt(d))));break;}}
+ return vec2(n,trap);
+}
+// Rotated coordinate slices of 4D, 5D and 6D hypercube edges.
+float hyperEdge(vec3 p,float phase){
+ vec3 a=p,b=vec3(sin(p.z*.49+phase),sin(p.x*.53-phase),cos(p.y*.42+phase*.7));
+ vec2 q=rot(phase*.7+.35)*vec2(a.x,b.x);a.x=q.x;b.x=q.y;
+ q=rot(phase*.92+.65)*vec2(a.y,b.y);a.y=q.x;b.y=q.y;
+ q=rot(phase*.53+1.1)*vec2(a.z,b.z);a.z=q.x;b.z=q.y;
+ vec3 e=abs(abs(a)-1.),f=abs(abs(b)-1.);
+ float mx=max(max(e.x,e.y),e.z);
+ float d4=max(0.,dot(e,e)+f.x*f.x-pow(max(mx,f.x),2.));
+ float d5=max(0.,dot(e,e)+dot(f.xy,f.xy)-pow(max(mx,max(f.x,f.y)),2.));
+ float d6=max(0.,dot(e,e)+dot(f,f)-pow(max(mx,max(max(f.x,f.y),f.z)),2.));
+ return sqrt(mix(mix(d4,d5,smoothstep(4.,5.,u_dimension)),d6,smoothstep(5.,6.,u_dimension)));
+}
+void main(){
+ vec2 uv=(gl_FragCoord.xy*2.-u_res)/u_res.y;float t=u_time,phase=u_phase*6.2831853;
+ vec2 mouse=uv-u_pointer;float pm=exp(-dot(mouse,mouse)*3.)*u_force;
+ uv+=vec2(-mouse.y,mouse.x)*pm*.12;
+ if(u_pulse.w>0.){vec2 d=uv-u_pulse.xy;float r=length(d),age=u_pulse.z;float wave=exp(-pow((r-age*.75)/.08,2.))*(1.-smoothstep(0.,2.6,age));uv+=d/max(.02,r)*wave*.075;if(u_pulse.w>1.5)uv+=vec2(-d.y,d.x)*exp(-r*r*3.)*.24*(1.-age/2.6);}
+ uv=rot(u_roll)*uv;vec2 center=vec2(.17*sin(phase*2.),.10*cos(phase));
+ vec2 lens=uv-center;float radius=length(lens),ang=atan(lens.y,lens.x),g=abs(u_bend)*u_weights.y;
+ float horizon=.13+.48*g;float grav=g/(radius*radius+.16);
+ vec2 bent=rot(u_bend*grav*.78)*lens*(1.+u_bend*grav*.32)+center;uv=mix(uv,bent,g);
+ vec3 col=vec3(.003,.009,.021);float depth=sin(phase)*9.,flow=t*.25,op=0.;
+ for(int i=0;i<16;i++){
+  float z=.48+float(i)*.45;
+  vec3 p=vec3(uv*z+u_camera.xy*.48+vec2(sin(depth+z*.7),cos(depth*.7+z*.5))*.32,z+u_camera.z*3.);
+  p.xy=rot(.19*sin(p.z*.75+phase))*p.xy;
+  float r=length(p.xy),a=atan(p.y,p.x);
+  float rp=a*7.+r*1.45-p.z*.88+sin(a*3.+p.z*.46)*1.15;
+  float ribbon=ridge(rp,7.5)*(.23+.77*exp(-pow((r-1.5-.35*sin(p.z*.8+phase))/1.8,2.)));
+  float thread=ridge(rp*3.+.17*sin(p.z*2.),15.)*.25;
+  float packet=pow(.5+.5*sin(p.z*4.1+r*2.6+a*2.-flow*4.),9.);
+  vec3 m=p;float edges=0.,planes=0.;
+  for(int j=0;j<3;j++){m=abs(mod(m+1.45,2.9)-1.45)-vec3(.72);m.xy=rot(.32+sin(phase)*.12)*m.xy;float e=min(min(length(m.xy),length(m.xz)),length(m.yz));edges+=exp(-e*22.)/float(j+1);planes+=exp(-min(abs(m.x),abs(m.y))*18.)*.17;}
+  vec3 h=mod(p+1.6,3.2)-1.6;float lattice=exp(-hyperEdge(h,sin(phase)*2.+p.z*.18)*13.);
+  float signal=pow(.5+.5*sin((p.x+p.y+p.z)*5.-flow*5.),12.);
+  float fog=exp(-z*.25),fluid=u_weights.x*(ribbon*(.19+packet*.63)+thread*.10),crystal=u_weights.z*(edges*(.16+signal*.37)+planes*.20),hyper=u_lattice*lattice*(.21+signal*.68);
+  vec3 c=mix(palette(rp*.22+z*.42),spectral(a+z*.65+phase)*.85,.17+u_weights.z*.23);
+  col+=c*(fluid+crystal+hyper)*fog*(1.-op*.22);op=min(1.,op+(fluid+crystal+hyper)*.08);
+ }
+ if(u_weights.w>.002){
+  vec2 q=rot(phase*.45)*uv*exp(-u_zoom);vec2 f=fractal(q);float n=f.x;
+  float contour=ridge(n*2.2,4.7),fine=ridge(n*7.6,10.),inside=smoothstep(50.,52.,n);
+  float stream=pow(.5+.5*sin(n*.65+log(max(.001,length(q)))*7.-t*.75),10.);
+  float rim=exp(-f.y*26.)*.5;
+  vec3 fc=palette(n*.31)*(.10+.68*contour+.22*fine+.9*stream*contour+rim)+spectral(n*.16+phase)*rim*.55;fc*=1.-inside*.88;
+  col=mix(col*.62,fc+col*.30,u_weights.w*.87);
+ }
+ float ring=exp(-abs(radius-horizon)*45.)*g,ring2=exp(-abs(radius-horizon-.07)*17.)*g;
+ float arc=.48+.52*pow(.5+.5*cos(ang*2.+phase),3.);
+ col+=spectral(ang*1.5+radius*8.+phase)*ring*arc*1.4+palette(ang)*ring2*.42;
+ col*=1.-(1.-smoothstep(horizon*.65,horizon*.98,radius))*g*.96;
+ vec2 st=uv*140.;float star=pow(hash(floor(st)),38.)*exp(-length(fract(st)-.5)*16.);col+=star*palette(phase)*.13;
+ float vig=1.-.38*smoothstep(.7,2.,length(uv));col=pow(1.-exp(-max(vec3(0.),col*vig*1.45)),vec3(.84));frag=vec4(col,1.);
+}
+`;
