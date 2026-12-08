@@ -1,5 +1,5 @@
 import {mountExperience} from './experience.js';
-import {geometry,glassFragments} from './dimensional.js';
+import {glassFragments} from './dimensional.js';
 const store='https://eduvhf-zd.myshopify.com';
 const e=(tag,cls,text)=>{const el=document.createElement(tag);if(cls)el.className=cls;if(text)el.textContent=text;return el};
 function anchor(label,href,cls){const a=e('a',cls,label);a.href=href;return a}
@@ -11,10 +11,10 @@ const passageSpecs=[
 ];
 function makeGlassSheet(){const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');svg.setAttribute('viewBox','0 0 800 420');svg.setAttribute('preserveAspectRatio','none');svg.setAttribute('class','fragment-sheet');svg.setAttribute('data-fragment-sheet','');svg.setAttribute('aria-hidden','true');
  for(const s of glassFragments()){const p=document.createElementNS(ns,'polygon');p.setAttribute('points',s.points.map(q=>q.join(',')).join(' '));p.setAttribute('class','fragment facet-'+s.index%5);svg.append(p)}return svg}
-function makePassage(spec){const section=e('section','passage');section.dataset.passage=spec.mode;section.dataset.scene='';section.dataset.accent=spec.accent;section.style.setProperty('--passage-accent',spec.accent);
- const visual=e('div','passage-visual');visual.setAttribute('aria-hidden','true');const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');svg.setAttribute('viewBox','0 0 800 420');svg.setAttribute('preserveAspectRatio','xMidYMid meet');
- for(const cls of ['passage-echo','passage-path']){const p=document.createElementNS(ns,'path');p.setAttribute('class',cls);p.setAttribute('d',geometry(spec.mode,.5));svg.append(p)}
- visual.append(e('div','passage-halo'),svg,e('div','passage-lens'));section.append(makeGlassSheet());const caption=e('div','passage-caption glass etched');caption.append(e('p','eyebrow',spec.label),e('h2',null,spec.title),e('p',null,spec.description));section.append(visual,caption);return section}
+function makePassage(spec){const section=e('section','passage spatial-passage');section.dataset.passage=spec.mode;section.dataset.scene='';section.dataset.accent=spec.accent;
+ const viewport=e('div','passage-viewport'),caption=e('div','passage-caption etched');caption.append(e('p','eyebrow',spec.label),e('h2',null,spec.title),e('p',null,spec.description));
+ const guide=e('span','passage-guide','FOLLOW THE LIGHT');guide.setAttribute('aria-hidden','true');viewport.append(caption,guide);section.append(viewport);return section}
+
 async function init(){
  const response=await fetch(new URL('./collections.json',import.meta.url));if(!response.ok)throw Error('Fixtures unavailable');const collections=await response.json();
  const scenes=document.querySelector('#scenes'),nav=document.querySelector('#chapters');scenes.replaceChildren();
