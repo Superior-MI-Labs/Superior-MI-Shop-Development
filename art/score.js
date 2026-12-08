@@ -1,5 +1,5 @@
 export const clamp=x=>Math.max(0,Math.min(1,x));
-const smooth=x=>{x=clamp(x);return x*x*(3-2*x)},mix=(a,b,t)=>a+(b-a)*t;
+const smooth=x=>{x=clamp(x);return x*x*(3-2*x)},mix=(a,b,t)=>t===0?a:t===1?b:a+(b-a)*t;
 // fluid, lens, mirrors, complex fractal, higher-dimensional lattice
 export const acts=[
  ['A sea before time','Harmonic currents',[1,0,0,0,0],[.18,.77,.98],0,0,3],
