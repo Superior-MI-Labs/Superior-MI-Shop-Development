@@ -11,7 +11,8 @@ uniform vec2 u_wakeDir[12];
 uniform float u_influence,u_tool;
 uniform vec3 u_extraA,u_extraB;
 uniform highp sampler3D u_lorenz;
-uniform sampler2D u_reaction;
+uniform sampler2D u_reaction,u_feedback;
+uniform float u_hdr,u_feedbackEnabled;
 uniform float u_lattice,u_phase,u_time,u_bend,u_zoom,u_dimension,u_julia,u_roll,u_force;
 mat2 rot(float a){return mat2(cos(a),sin(a),-sin(a),cos(a));}
 float hash(vec2 v){return fract(sin(dot(v,vec2(127.1,311.7)))*43758.5453);}
@@ -60,8 +61,11 @@ void main(){
  warp+=vec2(-mouse.y,mouse.x)*pm*(.12+.22*hand)+mouse*radial*pm*(.06+.34*hand);
  warp+=u_gesture.xy*pm*.025+mouse*pm*rest*.035;
  for(int i=0;i<4;i++){vec4 p=u_pulses[i];if(p.w<.5)continue;vec2 d=uv-p.xy;float r=length(d),age=p.z;float wave=exp(-pow((r-age*.75)/.08,2.))*(1.-smoothstep(0.,2.6,age));warp+=d/max(.02,r)*wave*.075*u_influence;waveLight+=wave*u_influence;if(p.w>1.5)warp+=vec2(-d.y,d.x)*exp(-r*r*3.)*.24*(1.-age/2.6)*u_influence;}
+ vec4 stored=texture(u_feedback,gl_FragCoord.xy/u_res);float residue=stored.r*u_feedbackEnabled*u_influence;
+ vec2 flowDirection=stored.gb*2.-1.;
+ warp+=flowDirection*residue*.095+vec2(-mouse.y,mouse.x)*residue*.022;
  uv+=clamp(warp*u_influence,vec2(-.38),vec2(.38));
- memory=clamp(memory*u_influence,0.,1.5);
+ memory=clamp(memory*u_influence+residue*.68,0.,1.5);
 
  uv=rot(u_roll)*uv;vec2 center=vec2(.17*sin(phase*2.),.10*cos(phase));
  vec2 lens=uv-center;float radius=length(lens),ang=atan(lens.y,lens.x),g=abs(u_bend)*u_weights.y;
@@ -127,6 +131,6 @@ void main(){
  col*=1.-(1.-smoothstep(horizon*.65,horizon*.98,radius))*g*.96;
  vec2 st=uv*140.;float star=pow(hash(floor(st)),38.)*exp(-length(fract(st)-.5)*16.);col+=star*palette(phase)*.13;
  col+=palette(phase)*(.045*memory+.04*waveLight+.035*pm*rest);
- float vig=1.-.38*smoothstep(.7,2.,length(uv));col=pow(1.-exp(-max(vec3(0.),col*vig*1.45)),vec3(.84));frag=vec4(col,1.);
+ float vig=1.-.38*smoothstep(.7,2.,length(uv));vec3 radiance=max(vec3(0.),col*vig*1.45);frag=vec4(u_hdr>.5?radiance:1.-exp(-radiance),1.);
 }
 `;
