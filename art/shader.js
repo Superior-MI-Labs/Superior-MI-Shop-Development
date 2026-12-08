@@ -13,7 +13,7 @@ uniform vec3 u_extraA,u_extraB;
 uniform highp sampler3D u_lorenz;
 uniform sampler2D u_reaction,u_feedback;
 uniform float u_hdr,u_feedbackEnabled;
-uniform vec4 u_localView,u_localRotation,u_portal;
+uniform vec4 u_localView,u_localRotation,u_portal,u_landmarks[3];
 uniform float u_lattice,u_phase,u_time,u_bend,u_zoom,u_dimension,u_julia,u_roll,u_force;
 mat2 rot(float a){return mat2(cos(a),sin(a),-sin(a),cos(a));}
 float hash(vec2 v){return fract(sin(dot(v,vec2(127.1,311.7)))*43758.5453);}
@@ -53,6 +53,17 @@ void main(){
  // Bounded directional wakes retain energy and act on all field operators.
  vec2 mouse=uv-u_pointer;float pm=exp(-dot(mouse,mouse)*3.)*u_force*u_influence;
  vec2 warp=vec2(0.);float memory=0.,waveLight=0.;
+ // Discoverable convergence points deform the common field before any operator samples it.
+ vec3 landmarkLight=vec3(0.);float convergence=0.;
+ for(int j=0;j<3;j++){vec4 node=u_landmarks[j];if(node.z<=0.)continue;vec2 d=uv-node.xy;float r=length(d),rho=r/node.z,angle=atan(d.y,d.x);float focus=node.w;
+  float pull=exp(-rho*rho*.48)*focus;warp+=d*pull*.32+vec2(-d.y,d.x)*pull*.23;
+  convergence+=pull*.3;
+  float petals=sin(angle*5.+rho*4.-t*.55+float(j)*1.7);
+  float filament=exp(-abs(rho-1.-petals*.16)*15.)*(.45+.55*pow(.5+.5*cos(angle*7.-t*.7),2.));
+  float core=exp(-rho*rho*8.);float corona=exp(-rho*rho*1.5);
+  vec3 tint=mix(u_color,spectral(angle+float(j)*1.7),.35);
+  landmarkLight+=tint*(filament*.52+core*.36+corona*.075)*focus;
+ }
  for(int i=0;i<12;i++){vec4 w=u_wakes[i];if(w.z<.005)continue;vec2 d=uv-w.xy,dir=u_wakeDir[i];float len=length(dir);vec2 axis=dir/max(.01,len);float along=dot(d,axis),crossing=dot(d,vec2(-axis.y,axis.x));
   float energy=w.z*exp(-crossing*crossing*32.-along*along*5.);memory+=energy;
   warp+=axis*energy*.038+vec2(-d.y,d.x)*energy*.048;}
@@ -106,7 +117,7 @@ void main(){
   float thread=ridge(rp*3.+.17*sin(p.z*2.),15.)*.25;
   thread+=detail*.17*ridge(rp*5.+sin(p.z*3.2+p.x),16.);
   float packet=pow(.5+.5*sin(p.z*4.1+r*2.6+a*2.-flow*4.),9.);
- packet=clamp(packet+memory*.18+pm*u_motion.y*.12,0.,1.);
+ packet=clamp(packet+memory*.18+pm*u_motion.y*.12+convergence*.32,0.,1.);
   vec3 m=p;float edges=0.,planes=0.;
   for(int j=0;j<3;j++){m=abs(mod(m+1.45,2.9)-1.45)-vec3(.72);m.xy=rot(.32+sin(phase)*.12)*m.xy;float e=min(min(length(m.xy),length(m.xz)),length(m.yz));edges+=exp(-e*22.)/float(j+1);planes+=exp(-min(abs(m.x),abs(m.y))*18.)*.17;}
   vec3 h=mod(p+1.6,3.2)-1.6;float lattice=exp(-hyperEdge(h,sin(phase)*2.+p.z*.18)*13.);
@@ -142,7 +153,7 @@ void main(){
  col+=spectral(ang*1.5+radius*8.+phase)*ring*arc*1.4+palette(ang)*ring2*.42;
  col*=1.-(1.-smoothstep(horizon*.65,horizon*.98,radius))*g*.96;
  vec2 st=uv*140.;float star=pow(hash(floor(st)),38.)*exp(-length(fract(st)-.5)*16.);col+=star*palette(phase)*.13;
- col+=palette(phase)*(.045*memory+.04*waveLight+.035*pm*rest);
+ col+=palette(phase)*(.045*memory+.04*waveLight+.035*pm*rest)+landmarkLight;
  if(u_portal.w>.5){float pr=length((gl_FragCoord.xy*2.-u_res)/u_res.y-u_portal.xy);col+=palette(pr*8.+phase)*u_portal.z*exp(-abs(pr-.6)*12.)*.045;}
  float vig=1.-.38*smoothstep(.7,2.,length(uv));vec3 radiance=max(vec3(0.),col*vig*1.45);frag=vec4(u_hdr>.5?radiance:1.-exp(-radiance),1.);
 }
