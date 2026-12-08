@@ -13,9 +13,9 @@ export const stations=Object.freeze([
 export function routeProgress(top,height,viewport,offset=0){return ease((offset-top)/Math.max(1,height-viewport+offset))}
 export function journeyPose(progress,compact=false){
  const n=stations.length,t=clamp(progress,0,n),i=Math.min(n-1,Math.floor(t)),p=t-i,a=i?stations[i-1].way:[0,0,0],b=stations[i].way;
- const q=ease(p),arc=Math.sin(Math.PI*p)**2,k=compact?.55:1,curve=stations[i].curve;
+ const q=ease(p),arc=p===0||p===1?0:Math.sin(Math.PI*p)**2,k=compact?.55:1,curve=stations[i].curve;
  const position=[lerp(a[0],b[0],q)+curve[0]*arc*k,lerp(a[1],b[1],q)+curve[1]*arc*k,lerp(a[2],b[2],q)];
- const accent=a===stations[i]?.way?stations[i].accent:(i?stations[i-1].accent:[.30,.62,.83]).map((v,j)=>lerp(v,stations[i].accent[j],q));
+ const accent=(i?stations[i-1].accent:[.30,.62,.83]).map((v,j)=>lerp(v,stations[i].accent[j],q));
  return {position,look:[Math.sin(p*Math.PI*2)*arc*.45*k,Math.cos(p*Math.PI*2)*arc*.24*k,1],roll:Math.sin(p*Math.PI*2)*arc*.22*k,travel:arc,phase:t/n,mode:stations[i].mode,accent,index:i,p};
 }
 export function sumRoute(rects,viewport,offset=0){return rects.reduce((n,r)=>n+routeProgress(r.top,r.height,viewport,offset),0)}

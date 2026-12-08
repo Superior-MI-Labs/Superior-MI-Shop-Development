@@ -23,6 +23,17 @@ jobs:
           node-version: '22'
       - run: npm test
       - run: node --check assets/experience.js && node --check assets/preview.js && node --check assets/dimensional.js && node --check assets/infinite-fold.js && node --check assets/spatial.js && node --check substrate/main.js && node --check substrate/world.js && node --check substrate/shader.js
+      - name: WebGL browser smoke test
+        run: |
+          python3 -m http.server 8765 --bind 127.0.0.1 > /tmp/substrate-server.log 2>&1 &
+          SERVER=$!
+          trap 'kill "$SERVER" 2>/dev/null || true' EXIT
+          for i in $(seq 1 20); do curl -fsS http://127.0.0.1:8765/substrate/ > /dev/null && break; sleep 1; done
+          CHROME="$(command -v google-chrome || command -v chromium || command -v chromium-browser)"
+          timeout 75 "$CHROME" --headless --no-sandbox --disable-dev-shm-usage --use-angle=swiftshader --enable-unsafe-swiftshader --window-size=800,600 --virtual-time-budget=1800 --dump-dom http://127.0.0.1:8765/substrate/ > /tmp/substrate-dom.html 2> /tmp/substrate-chrome.log || { tail -60 /tmp/substrate-chrome.log; exit 1; }
+          grep -q 'data-renderer="webgl2"' /tmp/substrate-dom.html || { cat /tmp/substrate-dom.html; tail -60 /tmp/substrate-chrome.log; exit 1; }
+          grep -q 'id="originals"' /tmp/substrate-dom.html
+          echo "WebGL2 shader compilation/link and six-chamber DOM smoke passed"
       - uses: actions/configure-pages@v5
       - run: |
           mkdir -p _site

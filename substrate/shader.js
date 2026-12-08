@@ -16,7 +16,7 @@ uniform float u_pointerForce;
 const float PI=3.14159265359;
 mat2 rot(float a){float c=cos(a),s=sin(a);return mat2(c,s,-s,c);}
 float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
-float recurrence(vec2 z,vec2 c){float trap=4.,escape=0.;for(int i=0;i<19;i++){z=vec2(z.x*z.x-z.y*z.y,2.*z.x*z.y)+c;float d=dot(z,z);trap=min(trap,abs(length(z)-.65));if(d>32.){escape=(float(i)+1.-log2(max(.001,log(sqrt(d)))))/19.;break;}if(i==18)escape=1.;}return clamp(.77*escape+.23*exp(-trap*6.),0.,1.);}
+float recurrence(vec2 z,vec2 c){float trap=4.,escape=0.;for(int i=0;i<16;i++){z=vec2(z.x*z.x-z.y*z.y,2.*z.x*z.y)+c;float d=dot(z,z);trap=min(trap,abs(length(z)-.65));if(d>32.){escape=(float(i)+1.-log2(max(.001,log(sqrt(d)))))/16.;break;}if(i==15)escape=1.;}return clamp(.77*escape+.23*exp(-trap*6.),0.,1.);}
 float potential(vec3 p){
  float s=u_phase;float m=smoothstep(.17,.59,s),o=smoothstep(.62,.96,s);
  vec4 q=vec4(p.xy,p.z*.23,sin(p.z*.29+s*6.283));
@@ -32,7 +32,10 @@ float potential(vec3 p){
  float b=recurrence(v*.94,vec2(-.745+.14*sin(s*6.283),.113+.16*cos(s*8.)));
  float orbital=.5+.5*sin(radius*7.5-angle*3.+q.z*1.7);
  float field=mix(mix(a,b,m),orbital,o*.82);
- return field;
+ vec4 e=abs(abs(q)-vec4(.86));
+ float edge4=min(min(length(e.xyz),length(e.xyw)),min(length(e.xzw),length(e.yzw)));
+ float hyper=exp(-edge4*5.2);float fold=smoothstep(.38,.53,s)*(1.-smoothstep(.60,.75,s));
+ return mix(field,hyper,fold*.30);
 }
 vec3 ray(vec2 uv){return normalize(u_forward+u_right*uv.x*.82+u_up*uv.y*.82);}
 float boxSDF(vec2 p,vec2 r){vec2 q=abs(p)-r;return length(max(q,0.))+min(max(q.x,q.y),0.);}
@@ -48,8 +51,8 @@ void main(){
  vec3 rd=ray(uv+distortion+normal*.024*glass),col=vec3(.014,.029,.046);
  float opacity=0.;
  // Sample a genuine 3D ray through a recurring complex-number potential.
- for(int j=0;j<19;j++){
-  float d=.65+float(j)*.37;
+ for(int j=0;j<13;j++){
+  float d=.65+float(j)*.55;
   vec3 pos=u_position+rd*d;
   float phi=potential(pos);
   float band=abs(fract(phi*8.5+.5)-.5);
@@ -58,7 +61,7 @@ void main(){
   float coordinate=atan(pos.y,pos.x)*4.8+length(pos.xy)*3.1+pos.z*1.35;
   float swimmer=pow(max(0.,sin(coordinate-u_time*1.45*u_motion)),13.);
   float depthFade=exp(-d*.25),density=ridge*(.12+.26*swimmer)*depthFade;
-  float intensity=density*(.63+.48*u_travel)*(1.-opacity*.55);
+  float intensity=density*(.95+.64*u_travel)*(1.-opacity*.55);
   vec3 light=mix(u_accent,vec3(.78,.93,1.),swimmer*.66);
   col+=light*intensity;opacity=min(.85,opacity+density*.09);
  }
