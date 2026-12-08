@@ -11,12 +11,41 @@ export function planePose(p,side=1,compact=false,kind='feature'){
  const k=compact?.25:1,card=kind==='card'?.42:1;
  return {x:side*(enter*72-leave*54)*k*card,y:(enter*48-leave*52)*k*card,z:(-enter*145+leave*35)*k*card,rx:(enter*7-leave*4)*k*card,ry:side*(-enter*9+leave*7)*k*card,rz:side*(enter*1.8-leave*1.4)*k*card,scale:1-enter*.09*k*card+leave*.025*k*card,opacity:1-spread*.12*k};
 }
+
+// A shared phase and a moving focal point are extra choreography parameters, not physical dimensions.
+export function cohesivePose(groupPhase,localPhase,side=1,compact=false,kind='feature',relativeX=side){
+ const p=clamp(groupPhase),local=clamp(localPhase),k=compact?.26:1,card=kind==='card'?.55:1;
+ const entry=1-smooth(p/.38),exit=smooth((p-.62)/.38),focus=(1-entry)*(1-exit);
+ const spread=entry+exit,turn=Math.sin(p*Math.PI*2)*spread;
+ const anchor=clamp((relativeX+1)/2)*2-1,offset=(local-p)*30*k;
+ // All surfaces share a curved trajectory while their relative positions contract toward the focus.
+ // At the reading plateau their original layout is restored exactly.
+ return {x:(anchor*(entry*115+exit*92)+turn*32)*k*card,
+ y:(entry*62-exit*70+turn*side*28)*k*card+offset*spread,
+ z:(-entry*210+exit*75+turn*28)*k*card,
+ rx:(entry*11-exit*8+turn*3)*k*card,
+ ry:(-anchor*entry*15+anchor*exit*12+turn*4)*k*card,
+ rz:(anchor*entry*3-anchor*exit*3+turn*1.5)*k*card,
+ scale:1-entry*.14*k*card+exit*.045*k*card,
+ opacity:1-(1-focus)*.10*k};
+}
+export const MAX_PULSES=6;
+export const PULSE_LIFE=2.4;
+export function addPulse(pulses,x,y,kind='ripple'){return [...pulses,{x,y,kind,age:0}].slice(-MAX_PULSES)}
+export function pulseForce(x,y,depth,pulses){
+ let vx=0,vy=0;for(const p of pulses){const dx=x-p.x,dy=y-p.y,d=Math.hypot(dx,dy);if(d<.001||p.age>=PULSE_LIFE)continue;
+ const fade=Math.max(0,1-p.age/PULSE_LIFE),strength=(.55+depth)*fade;
+ if(p.kind==='vortex'){const q=Math.max(0,1-d/210)*strength*4;vx+=(-dy/d-dx/d*.35)*q;vy+=(dx/d-dy/d*.35)*q}
+ else{const radius=20+p.age*165,band=Math.max(0,1-Math.abs(d-radius)/58),q=band*strength*5;vx+=dx/d*q;vy+=dy/d*q}}
+ const m=Math.hypot(vx,vy);return m>8?{vx:vx*8/m,vy:vy*8/m}:{vx,vy};
+}
+
 export function fieldVelocity(x,y,z,phase,mouse){const a=Math.sin(x*.007+phase)*1.7+Math.cos(y*.012-phase*.8)*1.3+.45*Math.sin((x+y)*.009+phase);let vx=Math.cos(a),vy=Math.sin(a);const dx=x-mouse.x,dy=y-mouse.y,d=Math.hypot(dx,dy);if(d<160&&mouse.force>0){const q=(1-d/160)*mouse.force*(.7+z)*2.8;vx+=(-dy/(d+8)+dx/(d+16)*.3)*q;vy+=(dx/(d+8)+dy/(d+16)*.3)*q}return {vx,vy}}
 export function project(x,y,z,w,h,scroll){const scale=.78+.38*clamp(z);return {x:w*.5+(x-w*.5)*scale+Math.sin(scroll*5+z*2)*24*z,y:h*.5+(y-h*.5)*scale-Math.sin(scroll*4)*30*z}}
 export function mountExperience(root=document){
  const canvas=root.querySelector('#environment'),ctx=canvas?.getContext('2d'),button=root.querySelector('#motion'),scenes=[...root.querySelectorAll('[data-scene]')],links=[...root.querySelectorAll('#chapters a')],media=matchMedia('(prefers-reduced-motion: reduce)'),abort=new AbortController(),signal=abort.signal;
- const planes=[...root.querySelectorAll('[data-plane]')].map(el=>({el,slot:el.parentElement,side:Number(el.dataset.side)||1,kind:el.dataset.plane})),stages=[...root.querySelectorAll('.feature-stage')],videos=[...root.querySelectorAll('video[data-scrub]')];
- let paused=false,w=0,h=0,frame=0,scrollFrame=0,phase=0,prev=0,active=null,scroll=0,smoothedScroll=0,color=[49,94,120],target=color.slice(),mouse={x:-1000,y:-1000,force:0},slow=0,particles=[];
+ const planes=[...root.querySelectorAll('[data-plane]')].map(el=>({el,slot:el.parentElement,group:el.closest('.showcase,.products,.hero,.about')||el.parentElement,side:Number(el.dataset.side)||1,kind:el.dataset.plane})),stages=[...root.querySelectorAll('.feature-stage')],videos=[...root.querySelectorAll('video[data-scrub]')];
+ let paused=false,w=0,h=0,frame=0,scrollFrame=0,phase=0,prev=0,active=null,scroll=0,smoothedScroll=0,color=[49,94,120],target=color.slice(),mouse={x:-1000,y:-1000,force:0},slow=0,particles=[],pulses=[];
  const seed=(layer)=>({x:Math.random()*w,y:Math.random()*h,z:layer/3+.08+Math.random()*.18,layer,pace:.5+Math.random()*.9,life:180+Math.random()*500,offset:Math.random()*Math.PI*2,previous:null});
  function resize(){if(!ctx)return;const d=Math.min(devicePixelRatio||1,1.5);w=innerWidth;h=innerHeight;canvas.width=Math.round(w*d);canvas.height=Math.round(h*d);ctx.setTransform(d,0,0,d,0,0);const count=Math.min(w<700?300:900,Math.floor(w*h/720));particles=Array.from({length:count},(_,i)=>seed(i%3));}
  function rect(el){const r=el.getBoundingClientRect();return {top:r.top,bottom:r.bottom,height:r.height}}
@@ -26,25 +55,34 @@ export function mountExperience(root=document){
  if(paused||media.matches)return;
  const compact=innerWidth<850;
  // Read stable flow boxes before writing transforms. Never measure the moving plane itself.
- const poses=planes.map(p=>({p,r:rect(p.slot)})).filter(({r})=>r.bottom>=-80&&r.top<=viewport+80);
- for(const {p,r} of poses)applyPose(p.el,planePose(progress(r.top,r.height,viewport),p.side,compact,p.kind));
+ const groupRects=new Map();
+ const poses=planes.map(p=>{if(!groupRects.has(p.group)){const b=p.group.getBoundingClientRect();groupRects.set(p.group,{top:b.top,bottom:b.bottom,height:b.height,left:b.left,width:b.width})}const r=p.slot.getBoundingClientRect();return {p,r,g:groupRects.get(p.group)}}).filter(({r})=>r.bottom>=-160&&r.top<=viewport+160);
+ for(const {p,r,g} of poses){const relativeX=g.width>0?(r.left+r.width*.5-g.left-g.width*.5)/(g.width*.5):p.side;const groupP=progress(g.top,g.height,viewport),localP=progress(r.top,r.height,viewport);applyPose(p.el,cohesivePose(groupP,localP,p.side,compact,p.kind,relativeX));}
  for(const {el,top,bottom,height} of rects){if(bottom<=0||top>=viewport)continue;const v=el.querySelector('video[data-scrub]');if(v&&Number.isFinite(v.duration)&&v.duration>0&&!v.seeking){const r=el.querySelector('.showcase')?rect(el.querySelector('.showcase')):{top,height};const t=progress(r.top,r.height,viewport)*Math.max(0,v.duration-.05);if(Math.abs(v.currentTime-t)>.08)v.currentTime=t}}
  }
  function schedule(){if(!scrollFrame)scrollFrame=requestAnimationFrame(update)}
  function draw(t){frame=0;if(paused||media.matches||document.hidden||!ctx)return;const elapsed=prev?t-prev:16.7;prev=t;const dt=Math.min(2,elapsed/16.7);if(elapsed>38)slow++;else slow=Math.max(0,slow-1);if(slow>25&&particles.length>180){particles.length=Math.floor(particles.length*.8);slow=0}phase+=.0035*dt;smoothedScroll+=(scroll-smoothedScroll)*.06*dt;color=color.map((v,i)=>v+(target[i]-v)*.035*dt);
  const c=color.map(v=>Math.min(255,Math.round(95+v*.85))).join(','),bright=color.map(v=>Math.min(255,Math.round(170+v*.6))).join(',');
  ctx.globalCompositeOperation='destination-out';ctx.fillStyle='rgba(0,0,0,.055)';ctx.fillRect(0,0,w,h);ctx.globalCompositeOperation='source-over';ctx.lineCap='round';
- for(const p of particles){const depth=clamp(p.z+Math.sin(phase*5+p.offset)*.075);const old=project(p.x,p.y,depth,w,h,smoothedScroll);const localMouse={x:p.x+(mouse.x-old.x),y:p.y+(mouse.y-old.y),force:mouse.force};const v=fieldVelocity(p.x,p.y,depth,phase,localMouse),speed=p.pace*(.7+depth*1.5);p.x+=v.vx*speed*dt;p.y+=v.vy*speed*dt;p.life-=dt;
+ pulses=pulses.map(p=>({...p,age:p.age+elapsed/1000})).filter(p=>p.age<PULSE_LIFE);
+ for(const p of particles){const depth=clamp(p.z+Math.sin(phase*5+p.offset)*.075);const old=project(p.x,p.y,depth,w,h,smoothedScroll);const localMouse={x:p.x+(mouse.x-old.x),y:p.y+(mouse.y-old.y),force:mouse.force};const v=fieldVelocity(p.x,p.y,depth,phase,localMouse),impulse=pulseForce(old.x,old.y,depth,pulses),speed=p.pace*(.7+depth*1.5);p.x+=(v.vx*speed+impulse.vx)*dt;p.y+=(v.vy*speed+impulse.vy)*dt;p.life-=dt;
  if(p.x< -80||p.x>w+80||p.y< -80||p.y>h+80||p.life<0){Object.assign(p,seed(p.layer));continue}
  const now=project(p.x,p.y,depth,w,h,smoothedScroll);const last=p.previous||old;p.previous=now;if(Math.hypot(now.x-last.x,now.y-last.y)>25)continue;
  ctx.lineWidth=[.55,.9,1.45][p.layer];ctx.strokeStyle='rgba('+(p.layer===2?bright:c)+','+([.12,.28,.55][p.layer])+')';ctx.beginPath();ctx.moveTo(last.x,last.y);ctx.lineTo(now.x,now.y);ctx.stroke();
  // Sparse brighter heads and short branching pulses, not a separate network renderer.
  if(p.layer===2&&p.pace>1.16){ctx.fillStyle='rgba('+bright+',.78)';ctx.beginPath();ctx.arc(now.x,now.y,1.15+depth*.85,0,Math.PI*2);ctx.fill();if(Math.sin(phase*9+p.offset)>.985){ctx.beginPath();ctx.moveTo(now.x,now.y);ctx.lineTo(now.x+v.vx*12-v.vy*9,now.y+v.vy*12+v.vx*9);ctx.lineWidth=.7;ctx.strokeStyle='rgba('+bright+',.35)';ctx.stroke()}}
  }
+ // A luminous wavefront follows the actual particle disturbance.
+ for(const p of pulses){const fade=1-p.age/PULSE_LIFE;ctx.beginPath();ctx.arc(p.x,p.y,p.kind==='vortex'?24+Math.sin(p.age*4)*9+p.age*20:20+p.age*165,0,Math.PI*2);ctx.lineWidth=p.kind==='vortex'?1.7:1.1;ctx.strokeStyle='rgba('+bright+','+fade*.43+')';ctx.stroke()}
  mouse.force*=.978;frame=requestAnimationFrame(draw)}
  function resetTilt(){for(const stage of stages){stage.style.removeProperty('--tilt-x');stage.style.removeProperty('--tilt-y')}}
- function sync(){document.body.dataset.paused=String(paused||media.matches);if(button){button.textContent=paused?'Resume motion':'Pause motion';button.setAttribute('aria-pressed',String(paused));button.hidden=media.matches}if(paused||media.matches||document.hidden){cancelAnimationFrame(frame);frame=0;prev=0;resetTilt();if(media.matches)ctx?.clearRect(0,0,w,h)}else if(!frame&&ctx)frame=requestAnimationFrame(draw);schedule()}
+ function sync(){document.body.dataset.paused=String(paused||media.matches);if(button){button.textContent=paused?'Resume motion':'Pause motion';button.setAttribute('aria-pressed',String(paused));button.hidden=media.matches}const stirControl=root.querySelector('#stir-current');if(stirControl)stirControl.disabled=paused||media.matches||!ctx;if(paused||media.matches||document.hidden){cancelAnimationFrame(frame);frame=0;prev=0;resetTilt();pulses=[];mouse.force=0;if(media.matches)ctx?.clearRect(0,0,w,h)}else if(!frame&&ctx)frame=requestAnimationFrame(draw);schedule()}
  button?.addEventListener('click',()=>{paused=!paused;sync()},{signal});media.addEventListener('change',sync,{signal});window.addEventListener('scroll',schedule,{passive:true,signal});window.addEventListener('resize',()=>{resize();schedule()},{passive:true,signal});document.addEventListener('visibilitychange',sync,{signal});window.addEventListener('pointermove',e=>{if(e.pointerType==='touch'||paused||media.matches)return;mouse={x:e.clientX,y:e.clientY,force:1}},{passive:true,signal});
+ const stir=root.querySelector('#stir-current');
+ function createDisturbance(x,y,kind){if(paused||media.matches||!ctx)return;pulses=addPulse(pulses,x,y,kind)}
+ // Canvas stays pointer-transparent. Only exposed environment reacts to ordinary clicks.
+ root.addEventListener('click',e=>{if(e.defaultPrevented||e.detail===0||e.button!==0||!(e.target instanceof Element)||e.target.closest('a,button,input,select,textarea,label,summary,[role="button"],[contenteditable],.glass,.product,.top,.rail')||window.getSelection()?.toString())return;createDisturbance(e.clientX,e.clientY,e.shiftKey?'vortex':'ripple')},{passive:true,signal});
+ stir?.addEventListener('click',e=>createDisturbance(w*.72,h*.48,e.shiftKey?'vortex':'ripple'),{signal});
  for(const stage of stages){stage.addEventListener('pointermove',e=>{if(e.pointerType==='touch'||paused||media.matches)return;const r=stage.getBoundingClientRect();stage.style.setProperty('--tilt-x',((.5-(e.clientY-r.top)/r.height)*10).toFixed(2)+'deg');stage.style.setProperty('--tilt-y',(((e.clientX-r.left)/r.width-.5)*10).toFixed(2)+'deg')},{passive:true,signal});stage.addEventListener('pointerleave',resetTilt,{signal})}
  for(const v of videos){v.addEventListener('loadedmetadata',schedule,{signal});v.addEventListener('seeked',schedule,{signal})}resize();sync();return()=>{abort.abort();cancelAnimationFrame(frame);cancelAnimationFrame(scrollFrame)}
 }

@@ -19,3 +19,6 @@ Northern Passage v0.4 (map and journal) is retained in Git history, not in the a
 
 ## Superior Current — depth pathway v0.6
 The scroll controller computes reversible entrance, stable reading and departure poses from untransformed layout slots. Text, featured media, price details and product tiles are independent frosted planes with bounded X/Y/Z, rotation and scaling; alternate collection compositions preserve native scroll and anchor navigation. The single canvas returns to organic particle flow, with three depth layers, projected motion, bright swimmers and sparse synaptic pulses. Mobile amplitude is reduced; keyboard focus and pause/reduced-motion restore stable planes. No video or 3D engine required.
+
+## Depth pathway v0.7
+A shared group phase and focal point synchronize independent glass planes. Their curved entrance and departure use local layout coordinates, and the middle reading zone returns to neutral geometry. Clicking exposed background creates a radial traveling pulse; Shift-click creates a temporary vortex. An accessible Stir current control offers the same effect. The existing projected swimmers respond to these bounded impulses; no second canvas or interception of product/cart clicks. A maximum of six transient disturbances, reduced-motion and pause support keep the effect bounded.

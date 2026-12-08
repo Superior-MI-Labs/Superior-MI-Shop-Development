@@ -56,3 +56,9 @@ body{overflow-x:clip}
 @media(max-width:850px){.hero{grid-template-columns:1fr;gap:14px}.hero-copy{padding:24px}.hero-art-slot{padding-top:0;max-width:250px;margin:auto}.hero-art{padding:12px}.hero h1{font-size:clamp(45px,11vw,78px)}.explore{display:block;padding-top:25px}.showcase{grid-template-columns:1fr;min-height:0;padding:8px 0;gap:16px}.showcase[data-direction="1"] .copy-slot,.showcase[data-direction="1"] .stage-slot{grid-column:auto;grid-row:auto}.showcase .stage-slot,.showcase[data-direction="1"] .stage-slot{margin:0}.showcase-copy{min-height:0;padding:24px}.feature-stage{min-height:0;padding:18px;max-width:100%;width:100%}.feature-stage>div{max-width:320px;margin:auto}.info-slot{max-width:100%}.chapter{margin-bottom:80px}.product{backdrop-filter:none}.glass{backdrop-filter:blur(8px)}}
 @media(prefers-reduced-motion:reduce){[data-plane]{transform:none!important;opacity:1!important}}
 body[data-paused=true] [data-plane]{transform:none!important;opacity:1!important}
+
+/* Coupled glass choreography: stable document slots, synchronized moving planes. */
+.motion-controls{position:fixed;right:var(--gutter);bottom:max(14px,env(safe-area-inset-bottom));z-index:25;display:flex;gap:4px;padding:4px;border-radius:8px;background:#0d1b25ed}
+.motion-controls button{font:inherit;font-size:12px;min-height:44px;padding:8px 12px;border:1px solid transparent;border-radius:5px;background:transparent;color:#d4e5eb}
+.motion-controls button:hover:not(:disabled){border-color:#b7d6e454;background:#b7d6e416}.motion-controls button:disabled{opacity:.45;cursor:default}
+@media(prefers-reduced-motion:reduce){.motion-controls{display:none}}
