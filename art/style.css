@@ -10,3 +10,6 @@
 #discovery-hint{position:fixed;z-index:4;pointer-events:none;max-width:230px;padding:7px 10px;border:1px solid #b9ecf344;border-radius:4px;background:#07131bd9;color:#d6f6ff;font-size:11px;letter-spacing:.04em;box-shadow:0 0 16px #7ce7ff20}#discovery-hint[hidden]{display:none}body[data-explore=true] #art.convergence{cursor:crosshair}body[data-explore=true] #art.convergence:active{cursor:grabbing}
 
 #drift[aria-pressed=true]{border-color:#a7e7f5;background:#153644cc}
+
+/* Direct exploration leaves the control deck compact until explicitly opened. */
+body[data-direct-explore=true] #art{cursor:grab}#art.convergence{cursor:crosshair}body[data-direct-explore=true] #art.convergence{cursor:crosshair}

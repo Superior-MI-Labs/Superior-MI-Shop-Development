@@ -1,0 +1,34 @@
+# Substrate and Superior MI Shop — integration design
+
+Status: proposed architecture; no live store/theme change. The standalone artwork remains the primary artistic source, with a separate qualified snapshot at archive/substrate-art-v2.1. This design must preserve the existing artwork at /art/ and its 17-movement score.
+
+## Experience
+
+The shop is another kind of destination in the same field, not a second renderer and not a product grid floating above an unrelated background. Establish a small number of stable, quiet collection chambers reached by ordinary scroll, direct navigation, or optional spatial discovery. As a chamber approaches, currents converge, optical motion settles, and a readable catalog surface materializes. Products are real accessible HTML, anchored visually to the chamber, not baked into shader output. The surrounding art remains alive at low intensity. A visitor can continue along the main route, enter another artistic space, or choose a product. Product detail has stable URLs and a conventional purchase path. Search, collections, cart and checkout are always accessible without exploration; no gesture, animation or GPU support is required to buy. The standalone art does not display commercial elements unless the storefront host deliberately opts in.
+
+## Responsibilities
+
+- Substrate core: mathematical score, camera, connection graph, fields, interaction, renderer. Owns no pricing, inventory, product identity, checkout or customer data.
+- Storefront adapter: maps Shopify collection handles and product identities into a small, bounded set of chamber layouts and presentation metadata. Emits stable destination IDs, arrival/settle envelopes, collection and product links, and optional curated positioning. Uses the same renderer/camera rather than forking shaders.
+- Shopify: authoritative published catalog, collection membership, prices/currency/markets, inventory/availability, product variants, cart, checkout, policies and fulfillment. CJ imports and inventory sync flow through Shopify, never a second catalog.
+- Host shell: semantic links, collection/product components, search/cart, keyboard/touch navigation, browser history and accessibility. The shop stays usable in reduced motion, WebGL failure and slow-network conditions.
+
+## Prefer native Shopify theme integration
+
+Compare native theme enhancement versus a separately hosted headless storefront. Native theme enhancement is the first choice for our budget and reliability: render collection/product data from Shopify in the theme, attach the shared Substrate module as progressive enhancement, preserve native product routes/cart/checkout. A headless shell would offer tighter persistent navigation but requires storefront API configuration, market/cart/session handling, SEO and more maintenance. Do not build a headless checkout or sync a second product database. An independent GH Pages study may link to the real store but cannot claim live inventory without a verified data adapter.
+
+## Catalog growth
+
+Use the current collection handles (tabletop-gaming, apparel, accessories, technology-gear, heritage-leather, superior-mi-originals) as initial mappings, subject to verification against the current Shopify catalog before production. Use a single config owned by the adapter, mapping collection handle to art anchor, accent, layout and presentation settings. Product membership stays in Shopify collections. New published items appear automatically in their assigned collections; normal pagination/filter/search handles larger collections. Use only a few featured products per chamber, with an explicit full-collection route. Stable product IDs and deterministic layout avoid camera rearrangement on price or stock changes; removed/unpublished items disappear without breaking a path. Empty collections show an honest empty state or are skipped; never create fake listings. Actual placement in three-dimensional space is a presentation contract, not a separate inventory.
+
+## Release stages
+
+1. Preserve independent artwork snapshot and route; add direct navigation without required Explore button.
+2. Extract shared engine lifecycle (mount/update/dispose) and a small host-facing navigation contract from existing main.js; do not duplicate the renderer. Verify art regression.
+3. Build a separate shop preview shell that consumes the shared engine and collection-destination mapping. Use real Shopify collection links; clearly mark any prototype fixtures. Test chamber arrival, steady product layout, return path, direct links, mobile and reduced motion.
+4. Connect to native theme catalog and validate product/variant/cart flows, currency, out-of-stock, empty catalog, and WebGL failure. Test in an unpublished theme first. Publish only with explicit approval of the named theme.
+5. Tune experience and performance with actual products; measure visual fidelity, load time and conversion without tracking beyond agreed store analytics.
+
+## Guardrails
+
+No commerce logic in the artwork shader. No store-only dependencies in standalone art. No second scene graph for the same world. No hardcoded prices or guessed supplier images. Do not make the checkout an exploration puzzle. Avoid loading the entire product catalog into GPU textures. Use bounded DOM/media budgets, lazy images, stable layouts and normal product URLs. Preserve a conventional storefront entry point alongside the immersive route.

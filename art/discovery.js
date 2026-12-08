@@ -2,6 +2,7 @@
 // the exact screen coordinates supplied to the optical renderer.
 // Roots of two shared implicit carrier fields, on a fixed local chart plane.
 import {domainIndex,availableConnections,MAX_NESTING} from './explore.js';
+import {acts,score} from './score.js';
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const rotate=(x,y,a)=>[x*Math.cos(a)-y*Math.sin(a),x*Math.sin(a)+y*Math.cos(a)];
 export const ANCHOR_COUNT=3;
@@ -51,14 +52,24 @@ export function landmarks(local,aspect,enabled=true){
  const edges=availableConnections(local);
  return chartAnchors(domainIndex(local)).map(a=>projectAnchor(a,local.pose,aspect)).filter(Boolean).map(a=>({...a,to:edges[a.choice][0],label:edges[a.choice][1]}));
 }
+// During the journey, entrances are subtle and fade around domain boundaries.
+// The active exploration chart and the journey preview share projection and picking.
+export function journeyLandmarks(local,progress,aspect,enabled=true){
+ if(!enabled||local.active||local.fieldTransition)return [];
+ const t=clamp(progress,0,1),k=t*(acts.length-1),i=score(t).index;
+ const a=clamp((.5-Math.abs(k-i))/.18,0,1),opacity=a*a*(3-2*a);
+ if(opacity<.02)return [];
+ const preview={...local,active:true,anchor:t,domain:-1,stack:[]};
+ return landmarks(preview,aspect,true).map(p=>({...p,journey:true,opacity}));
+}
 export function pick(points,focus,margin=1){
  if(!focus||!focus.every(Number.isFinite))return null;
  let best=null,dist=Infinity;
- for(const a of points){const d=Math.hypot(focus[0]-a.x,focus[1]-a.y)/a.radius;if(d<=margin&&d<dist){best=a;dist=d}}
+ for(const a of points){if(a.journey&&a.opacity<.35)continue;const d=Math.hypot(focus[0]-a.x,focus[1]-a.y)/a.radius;if(d<=margin&&d<dist){best=a;dist=d}}
  return best;
 }
 export function packLandmarks(points,focus){
  const data=new Float32Array(ANCHOR_COUNT*4);
- for(const a of points){const d=focus?Math.hypot(focus[0]-a.x,focus[1]-a.y):100;const proximity=clamp(1-d/(a.radius*3.1),0,1);data.set([a.x,a.y,a.radius, .28+.72*proximity*proximity],a.choice*4)}
+ for(const a of points){const d=focus?Math.hypot(focus[0]-a.x,focus[1]-a.y):100;const proximity=clamp(1-d/(a.radius*3.1),0,1);data.set([a.x,a.y,a.radius, a.journey?(a.opacity??1)*(.045+.72*proximity*proximity):.28+.72*proximity*proximity],a.choice*4)}
  return data;
 }

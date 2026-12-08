@@ -127,12 +127,14 @@ void main(){
  }}
  for(int j=0;j<3;j++){vec4 node=u_landmarks[j];if(node.z<=0.)continue;vec2 d=uv-node.xy;float r=length(d),rho=r/node.z,angle=atan(d.y,d.x);float focus=node.w;float echo=u_resonance[j+1]*u_ecology;focus=min(1.25,focus+echo*.38);
   float pull=exp(-rho*rho*.48)*focus;warp+=d*pull*.32+vec2(-d.y,d.x)*pull*.23;
+  // Nested optical iris: a bounded reciprocal fold reveals a second structure near an entrance.
+  float opening=smoothstep(.3,.9,focus)*exp(-rho*rho*.72);vec2 iris=rot(opening*.7)*d/(1.+rho*rho*.33);warp+=(iris-d)*opening*.19;
   convergence+=pull*.3;
   float petals=sin(angle*5.+rho*4.-t*.55+float(j)*1.7);
   float filament=exp(-abs(rho-1.-petals*.16)*15.)*(.45+.55*pow(.5+.5*cos(angle*7.-t*.7),2.));
-  float core=exp(-rho*rho*8.);float corona=exp(-rho*rho*1.5);
+  float core=exp(-rho*rho*8.);float corona=exp(-rho*rho*1.5);float inner=exp(-abs(rho-.52-.07*sin(angle*9.+t*.4))*21.)*opening;
   vec3 tint=mix(u_color,spectral(angle+float(j)*1.7),.35);
-  landmarkLight+=tint*(filament*.52+core*.36+corona*.075)*focus;
+  landmarkLight+=tint*(filament*.52+core*.36+corona*.075+inner*.20)*focus;
  }
  for(int i=0;i<12;i++){vec4 w=u_wakes[i];if(w.z<.005)continue;vec2 d=uv-w.xy,dir=u_wakeDir[i];float len=length(dir);vec2 axis=dir/max(.01,len);float along=dot(d,axis),crossing=dot(d,vec2(-axis.y,axis.x));
   float energy=w.z*exp(-crossing*crossing*32.-along*along*5.);memory+=energy;
@@ -202,6 +204,9 @@ void main(){
  if(u_morph.x>.001){vec2 original=p.xy;float radial=length(original);float throat=1.05+.26*sin(p.z*.86+phase)+.09*sin(p.z*2.4);
   float wall=exp(-abs(radial-throat)*8.);float ribs=ridge(p.z*2.1+atan(original.y,original.x)*2.,10.);
   float nestedRing=exp(-abs(radial-throat*.51)*16.)*ridge(p.z*4.2,9.);
+  // Logarithmic winding emerges through the existing depth-scaled tunnel, not a new scene.
+  float spiral=ridge(atan(original.y,original.x)*3.+log(max(.035,radial))*5.-p.z*1.7,13.);
+  nestedRing+=u_morph.w*.23*spiral*exp(-abs(radial-throat*.73)*7.);
   passageDensity=u_morph.x*(wall*(.11+.47*ribs)+nestedRing*.16);
   p.xy=recursivePassage(original,p.z,u_morph.x);
  }

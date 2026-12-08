@@ -36,7 +36,7 @@ jobs:
           grep -q 'id="originals"' /tmp/substrate-dom.html
           echo "WebGL2 shader compilation/link and six-chamber DOM smoke passed"
           timeout 75 "$CHROME" --headless --no-sandbox --disable-dev-shm-usage --use-angle=swiftshader --enable-unsafe-swiftshader --window-size=640,480 --virtual-time-budget=1500 --dump-dom http://127.0.0.1:8765/art/ > /tmp/art-dom.html 2> /tmp/art-chrome.log || { tail -60 /tmp/art-chrome.log; exit 1; }
-          grep -q 'data-renderer="webgl2"' /tmp/art-dom.html && grep -q 'data-rendered="true"' /tmp/art-dom.html || { tail -60 /tmp/art-chrome.log; exit 1; }
+          grep -q 'data-renderer="webgl2"' /tmp/art-dom.html && grep -q 'data-rendered="true"' /tmp/art-dom.html && grep -q 'data-direct-explore="false"' /tmp/art-dom.html || { tail -60 /tmp/art-chrome.log; exit 1; }
           grep -Eq 'data-optics="(hdr|ldr)"' /tmp/art-dom.html
           echo "Artwork shader, optical pipeline and rendered frame passed"
           timeout 75 "$CHROME" --headless --no-sandbox --disable-dev-shm-usage --use-angle=swiftshader --enable-unsafe-swiftshader --force-prefers-reduced-motion --window-size=320,240 --virtual-time-budget=1500 --dump-dom 'http://127.0.0.1:8765/art/?movement=14' > /tmp/bulb-dom.html 2> /tmp/bulb-chrome.log || { tail -60 /tmp/bulb-chrome.log; exit 1; }
