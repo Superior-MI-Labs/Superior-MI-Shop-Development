@@ -1,6 +1,6 @@
 // Substrate: pure spatial timeline and camera contract. No DOM or renderer dependency.
 export const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
-export const ease=x=>{x=clamp(x);return x*x*x*(x*(x*6-15)+10)};
+export const ease=x=>{x=clamp(x);return clamp(x*x*x*(x*(x*6-15)+10))};
 export const lerp=(a,b,t)=>a+(b-a)*t;
 export const stations=Object.freeze([
  {id:'tabletop',label:'Tabletop & Gaming',title:'Worlds within worlds.',description:'Objects for the stories you bring to life.',accent:[.30,.75,.64],way:[1.1,-.45,6.5],curve:[2.3,.8],mode:0,items:['Arcane dice','Celestial dice','Obsidian dice'],shape:'dice',catalog:'tabletop-gaming'},
