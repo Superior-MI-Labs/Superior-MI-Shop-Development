@@ -1,32 +1,50 @@
-// Single viewport renderer; no catalog or commerce responsibilities.
+// Single presentation controller: organic currents, depth choreography, optional media.
 export const clamp=x=>Math.max(0,Math.min(1,x));
 export const progress=(top,height,viewport)=>clamp((viewport-top)/(viewport+Math.max(1,height)));
+export const smooth=x=>{x=clamp(x);return x*x*(3-2*x)};
 function distance(s,line){return s.top<=line&&s.bottom>=line?0:Math.min(Math.abs(s.top-line),Math.abs(s.bottom-line))}
 export function activeScene(scenes,line,viewport){return scenes.filter(s=>s.bottom>0&&s.top<viewport).sort((a,b)=>distance(a,line)-distance(b,line))[0]||null}
 export function hexColor(v,fallback=[49,94,120]){return /^#[\da-f]{6}$/i.test(v||'')?[1,3,5].map(i=>parseInt(v.slice(i,i+2),16)):fallback}
-export function fieldPoint(u,v,w,h,phase,scroll,mouse){const x=u*w;let y=v*h+Math.sin(u*6.4+v*4.3+phase+scroll*1.8)*h*.105+Math.sin(u*13-v*5-phase*.7)*h*.036;const dx=x-mouse.x,dy=y-mouse.y,d=Math.hypot(dx,dy);if(d<170&&mouse.force>0)y+=Math.sin(d*.035-phase*5)*Math.pow(1-d/170,2)*mouse.force*34;return {x,y}}
+// Entry and exit surround a stable reading zone. Position derives only from scroll.
+export function planePose(p,side=1,compact=false,kind='feature'){
+ const enter=1-smooth(p/.35),leave=smooth((p-.66)/.34),spread=enter+leave;
+ const k=compact?.25:1,card=kind==='card'?.42:1;
+ return {x:side*(enter*72-leave*54)*k*card,y:(enter*48-leave*52)*k*card,z:(-enter*145+leave*35)*k*card,rx:(enter*7-leave*4)*k*card,ry:side*(-enter*9+leave*7)*k*card,rz:side*(enter*1.8-leave*1.4)*k*card,scale:1-enter*.09*k*card+leave*.025*k*card,opacity:1-spread*.12*k};
+}
+export function fieldVelocity(x,y,z,phase,mouse){const a=Math.sin(x*.007+phase)*1.7+Math.cos(y*.012-phase*.8)*1.3+.45*Math.sin((x+y)*.009+phase);let vx=Math.cos(a),vy=Math.sin(a);const dx=x-mouse.x,dy=y-mouse.y,d=Math.hypot(dx,dy);if(d<160&&mouse.force>0){const q=(1-d/160)*mouse.force*(.7+z)*2.8;vx+=(-dy/(d+8)+dx/(d+16)*.3)*q;vy+=(dx/(d+8)+dy/(d+16)*.3)*q}return {vx,vy}}
+export function project(x,y,z,w,h,scroll){const scale=.78+.38*clamp(z);return {x:w*.5+(x-w*.5)*scale+Math.sin(scroll*5+z*2)*24*z,y:h*.5+(y-h*.5)*scale-Math.sin(scroll*4)*30*z}}
 export function mountExperience(root=document){
  const canvas=root.querySelector('#environment'),ctx=canvas?.getContext('2d'),button=root.querySelector('#motion'),scenes=[...root.querySelectorAll('[data-scene]')],links=[...root.querySelectorAll('#chapters a')],media=matchMedia('(prefers-reduced-motion: reduce)'),abort=new AbortController(),signal=abort.signal;
- let paused=false,w=0,h=0,frame=0,scrollFrame=0,phase=0,prev=0,active=null,scroll=0,smoothedScroll=0,color=[49,94,120],target=color.slice(),mouse={x:-1000,y:-1000,force:0},slow=0,quality=1;
- const stages=[...root.querySelectorAll('.feature-stage')];const videos=[...root.querySelectorAll('video[data-scrub]')];
- function resize(){if(!ctx)return;const d=Math.min(devicePixelRatio||1,1.5);w=innerWidth;h=innerHeight;canvas.width=Math.round(w*d);canvas.height=Math.round(h*d);ctx.setTransform(d,0,0,d,0,0);quality=w<700?.6:1}
+ const planes=[...root.querySelectorAll('[data-plane]')].map(el=>({el,slot:el.parentElement,side:Number(el.dataset.side)||1,kind:el.dataset.plane})),stages=[...root.querySelectorAll('.feature-stage')],videos=[...root.querySelectorAll('video[data-scrub]')];
+ let paused=false,w=0,h=0,frame=0,scrollFrame=0,phase=0,prev=0,active=null,scroll=0,smoothedScroll=0,color=[49,94,120],target=color.slice(),mouse={x:-1000,y:-1000,force:0},slow=0,particles=[];
+ const seed=(layer)=>({x:Math.random()*w,y:Math.random()*h,z:layer/3+.08+Math.random()*.18,layer,pace:.5+Math.random()*.9,life:180+Math.random()*500,offset:Math.random()*Math.PI*2,previous:null});
+ function resize(){if(!ctx)return;const d=Math.min(devicePixelRatio||1,1.5);w=innerWidth;h=innerHeight;canvas.width=Math.round(w*d);canvas.height=Math.round(h*d);ctx.setTransform(d,0,0,d,0,0);const count=Math.min(w<700?300:900,Math.floor(w*h/720));particles=Array.from({length:count},(_,i)=>seed(i%3));}
  function rect(el){const r=el.getBoundingClientRect();return {top:r.top,bottom:r.bottom,height:r.height}}
- function update(){scrollFrame=0;const viewport=innerHeight,rects=scenes.map(el=>({el,...rect(el)}));const next=activeScene(rects,viewport*.43,viewport)?.el||null;scroll=clamp(scrollY/Math.max(1,document.documentElement.scrollHeight-viewport));
- document.body.style.setProperty('--page-progress',scroll);if(next!==active){active=next;const accent=next?.dataset.accent||'#315e78';target=hexColor(accent);document.body.style.setProperty('--accent',accent);for(const link of links){if(next&&link.hash==='#'+next.id)link.setAttribute('aria-current','location');else link.removeAttribute('aria-current')}const i=links.findIndex(a=>a.hash==='#'+next?.id);const label=root.querySelector('#chapter-index');if(label&&i>=0)label.textContent=String(i+1).padStart(2,'0')+' / '+String(links.length).padStart(2,'0')}
+ function applyPose(el,p){for(const [key,value] of Object.entries(p)){const unit=['x','y','z'].includes(key)?'px':['rx','ry','rz'].includes(key)?'deg':'';el.style.setProperty('--plane-'+key,value.toFixed(3)+unit)}}
+ function update(){scrollFrame=0;const viewport=innerHeight,rects=scenes.map(el=>({el,...rect(el)}));const next=activeScene(rects,viewport*.43,viewport)?.el||null;scroll=clamp(scrollY/Math.max(1,document.documentElement.scrollHeight-viewport));document.body.style.setProperty('--page-progress',scroll);
+ if(next!==active){active=next;const accent=next?.dataset.accent||'#315e78';target=hexColor(accent);document.body.style.setProperty('--accent',accent);for(const link of links){if(next&&link.hash==='#'+next.id)link.setAttribute('aria-current','location');else link.removeAttribute('aria-current')}const i=links.findIndex(a=>a.hash==='#'+next?.id),label=root.querySelector('#chapter-index');if(label&&i>=0)label.textContent=String(i+1).padStart(2,'0')+' / '+String(links.length).padStart(2,'0')}
  if(paused||media.matches)return;
- for(const {el,top,bottom,height} of rects){if(bottom<=0||top>=viewport)continue;const r=el.querySelector('.showcase')?rect(el.querySelector('.showcase')):{top,height};const p=progress(r.top,r.height,viewport);el.style.setProperty('--progress',p.toFixed(4));const v=el.querySelector('video[data-scrub]');if(v&&Number.isFinite(v.duration)&&v.duration>0&&!v.seeking){const t=p*Math.max(0,v.duration-.05);if(Math.abs(v.currentTime-t)>.08)v.currentTime=t}}
+ const compact=innerWidth<850;
+ // Read stable flow boxes before writing transforms. Never measure the moving plane itself.
+ const poses=planes.map(p=>({p,r:rect(p.slot)})).filter(({r})=>r.bottom>=-80&&r.top<=viewport+80);
+ for(const {p,r} of poses)applyPose(p.el,planePose(progress(r.top,r.height,viewport),p.side,compact,p.kind));
+ for(const {el,top,bottom,height} of rects){if(bottom<=0||top>=viewport)continue;const v=el.querySelector('video[data-scrub]');if(v&&Number.isFinite(v.duration)&&v.duration>0&&!v.seeking){const r=el.querySelector('.showcase')?rect(el.querySelector('.showcase')):{top,height};const t=progress(r.top,r.height,viewport)*Math.max(0,v.duration-.05);if(Math.abs(v.currentTime-t)>.08)v.currentTime=t}}
  }
  function schedule(){if(!scrollFrame)scrollFrame=requestAnimationFrame(update)}
- function draw(t){frame=0;if(paused||media.matches||document.hidden||!ctx)return;const elapsed=prev?t-prev:16.7;prev=t;const dt=Math.min(2,elapsed/16.7);if(elapsed>38)slow++;else slow=Math.max(0,slow-1);if(slow>30){quality=Math.max(.4,quality*.8);slow=0}phase+=.0045*dt;smoothedScroll+=(scroll-smoothedScroll)*.07*dt;color=color.map((v,i)=>v+(target[i]-v)*.035*dt);const c=color.map(v=>Math.round(105+v*.55)).join(',');
- ctx.clearRect(0,0,w,h);const lines=Math.round(35*quality),steps=Math.round(48*quality),point=(u,v)=>fieldPoint(u,v,w,h,phase,smoothedScroll,mouse);
- // Wide, gently braided current lines; fine branches and moving signal points share the same field.
- for(let i=0;i<lines;i++){const v=-.15+i/(lines-1)*1.3;ctx.beginPath();for(let j=0;j<=steps;j++){const p=point(j/steps,v);if(j===0)ctx.moveTo(p.x,p.y);else ctx.lineTo(p.x,p.y)}ctx.lineWidth=i%6===0?1.1:.65;ctx.strokeStyle='rgba('+c+','+(i%6===0?.22:.10)+')';ctx.stroke();
- if(i%3===0){const u=.12+((i*37)%67)/100;const a=point(u,v),b=point(Math.min(1,u+.085),v+.055),mid=point(u+.035,v+.018);ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.quadraticCurveTo(mid.x,mid.y,b.x,b.y);ctx.strokeStyle='rgba('+c+',.21)';ctx.stroke();ctx.beginPath();ctx.arc(b.x,b.y,1.4,0,Math.PI*2);ctx.fillStyle='rgba('+c+',.52)';ctx.fill();
- const p=point((phase*.72+i*.137)%1,v);ctx.beginPath();ctx.arc(p.x,p.y,1.5,0,Math.PI*2);ctx.fillStyle='rgba('+c+',.65)';ctx.fill()}}
- mouse.force*=.965;frame=requestAnimationFrame(draw)}
+ function draw(t){frame=0;if(paused||media.matches||document.hidden||!ctx)return;const elapsed=prev?t-prev:16.7;prev=t;const dt=Math.min(2,elapsed/16.7);if(elapsed>38)slow++;else slow=Math.max(0,slow-1);if(slow>25&&particles.length>180){particles.length=Math.floor(particles.length*.8);slow=0}phase+=.0035*dt;smoothedScroll+=(scroll-smoothedScroll)*.06*dt;color=color.map((v,i)=>v+(target[i]-v)*.035*dt);
+ const c=color.map(v=>Math.min(255,Math.round(95+v*.85))).join(','),bright=color.map(v=>Math.min(255,Math.round(170+v*.6))).join(',');
+ ctx.globalCompositeOperation='destination-out';ctx.fillStyle='rgba(0,0,0,.055)';ctx.fillRect(0,0,w,h);ctx.globalCompositeOperation='source-over';ctx.lineCap='round';
+ for(const p of particles){const depth=clamp(p.z+Math.sin(phase*5+p.offset)*.075);const old=project(p.x,p.y,depth,w,h,smoothedScroll);const localMouse={x:p.x+(mouse.x-old.x),y:p.y+(mouse.y-old.y),force:mouse.force};const v=fieldVelocity(p.x,p.y,depth,phase,localMouse),speed=p.pace*(.7+depth*1.5);p.x+=v.vx*speed*dt;p.y+=v.vy*speed*dt;p.life-=dt;
+ if(p.x< -80||p.x>w+80||p.y< -80||p.y>h+80||p.life<0){Object.assign(p,seed(p.layer));continue}
+ const now=project(p.x,p.y,depth,w,h,smoothedScroll);const last=p.previous||old;p.previous=now;if(Math.hypot(now.x-last.x,now.y-last.y)>25)continue;
+ ctx.lineWidth=[.55,.9,1.45][p.layer];ctx.strokeStyle='rgba('+(p.layer===2?bright:c)+','+([.12,.28,.55][p.layer])+')';ctx.beginPath();ctx.moveTo(last.x,last.y);ctx.lineTo(now.x,now.y);ctx.stroke();
+ // Sparse brighter heads and short branching pulses, not a separate network renderer.
+ if(p.layer===2&&p.pace>1.16){ctx.fillStyle='rgba('+bright+',.78)';ctx.beginPath();ctx.arc(now.x,now.y,1.15+depth*.85,0,Math.PI*2);ctx.fill();if(Math.sin(phase*9+p.offset)>.985){ctx.beginPath();ctx.moveTo(now.x,now.y);ctx.lineTo(now.x+v.vx*12-v.vy*9,now.y+v.vy*12+v.vx*9);ctx.lineWidth=.7;ctx.strokeStyle='rgba('+bright+',.35)';ctx.stroke()}}
+ }
+ mouse.force*=.978;frame=requestAnimationFrame(draw)}
  function resetTilt(){for(const stage of stages){stage.style.removeProperty('--tilt-x');stage.style.removeProperty('--tilt-y')}}
  function sync(){document.body.dataset.paused=String(paused||media.matches);if(button){button.textContent=paused?'Resume motion':'Pause motion';button.setAttribute('aria-pressed',String(paused));button.hidden=media.matches}if(paused||media.matches||document.hidden){cancelAnimationFrame(frame);frame=0;prev=0;resetTilt();if(media.matches)ctx?.clearRect(0,0,w,h)}else if(!frame&&ctx)frame=requestAnimationFrame(draw);schedule()}
  button?.addEventListener('click',()=>{paused=!paused;sync()},{signal});media.addEventListener('change',sync,{signal});window.addEventListener('scroll',schedule,{passive:true,signal});window.addEventListener('resize',()=>{resize();schedule()},{passive:true,signal});document.addEventListener('visibilitychange',sync,{signal});window.addEventListener('pointermove',e=>{if(e.pointerType==='touch'||paused||media.matches)return;mouse={x:e.clientX,y:e.clientY,force:1}},{passive:true,signal});
- for(const stage of stages){stage.addEventListener('pointermove',e=>{if(e.pointerType==='touch'||paused||media.matches)return;const r=stage.getBoundingClientRect();stage.style.setProperty('--tilt-x',((.5-(e.clientY-r.top)/r.height)*8).toFixed(2)+'deg');stage.style.setProperty('--tilt-y',(((e.clientX-r.left)/r.width-.5)*8).toFixed(2)+'deg')},{passive:true,signal});stage.addEventListener('pointerleave',resetTilt,{signal})}
+ for(const stage of stages){stage.addEventListener('pointermove',e=>{if(e.pointerType==='touch'||paused||media.matches)return;const r=stage.getBoundingClientRect();stage.style.setProperty('--tilt-x',((.5-(e.clientY-r.top)/r.height)*10).toFixed(2)+'deg');stage.style.setProperty('--tilt-y',(((e.clientX-r.left)/r.width-.5)*10).toFixed(2)+'deg')},{passive:true,signal});stage.addEventListener('pointerleave',resetTilt,{signal})}
  for(const v of videos){v.addEventListener('loadedmetadata',schedule,{signal});v.addEventListener('seeked',schedule,{signal})}resize();sync();return()=>{abort.abort();cancelAnimationFrame(frame);cancelAnimationFrame(scrollFrame)}
 }
