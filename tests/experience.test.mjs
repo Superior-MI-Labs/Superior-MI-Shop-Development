@@ -7,3 +7,10 @@ assert.ok(left.x<0&&right.x>0&&left.z<0);assert.equal(Math.abs(focus.x),0);asser
 for(let i=0;i<=100;i++){const p=cohesivePose(i/100,.5);assert.ok(Object.values(p).every(Number.isFinite));assert.ok(p.opacity>=.9&&p.opacity<=1)}
 let pulses=[];for(let i=0;i<20;i++)pulses=addPulse(pulses,i,0);assert.equal(pulses.length,MAX_PULSES);assert.equal(pulses.at(-1).x,19);assert.deepEqual(pulseForce(100,0,1,[]),{vx:0,vy:0});assert.ok(pulseForce(20,0,1,addPulse([],0,0)).vx>0);assert.ok(pulseForce(100,0,1,addPulse([],0,0,'vortex')).vy>0);assert.deepEqual(pulseForce(100,0,1,[{x:0,y:0,kind:'ripple',age:PULSE_LIFE}]),{vx:0,vy:0});assert.ok(Math.hypot(...Object.values(pulseForce(20,0,1,Array(6).fill({x:0,y:0,kind:'ripple',age:0}))))<=8.00001);
 console.log('Group choreography and bounded ripple/vortex tests passed');
+
+import {vertices,edges,rotate4,project4,passageState,foldOffset,geometry} from '../assets/dimensional.js';
+assert.equal(vertices.length,16);assert.equal(edges.length,32);assert.equal(new Set(edges.map(e=>e.join(','))).size,32);
+for(const [a,b] of edges)assert.equal(vertices[a].filter((v,i)=>v!==vertices[b][i]).length,1);
+const v=[1,2,3,4],rot=rotate4(v,0,3,1.7);assert.ok(Math.abs(Math.hypot(...rot)-Math.hypot(...v))<1e-10);
+for(let n=0;n<=100;n++){const p=n/100;for(const v of vertices)assert.ok(project4(v,p).every(Number.isFinite));assert.ok(Object.values(passageState(p)).every(Number.isFinite));for(const mode of ['fold','mirror','orbit'])assert.ok(!/NaN|Infinity/.test(geometry(mode,p)))}
+assert.notEqual(geometry('fold',0),geometry('fold',1));assert.ok(passageState(.5).zoom>passageState(0).zoom);assert.equal(Math.abs(foldOffset(.5).x),0);assert.equal(foldOffset(.5).scale,1);assert.ok(Math.abs(foldOffset(0,1,true).z)<=Math.abs(foldOffset(0,1).z));console.log('4D topology, projection, optical passage and reading-zone tests passed');

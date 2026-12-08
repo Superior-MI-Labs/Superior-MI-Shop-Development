@@ -1,3 +1,4 @@
+import {foldOffset,passageState,geometry} from './dimensional.js';
 // Single presentation controller: organic currents, depth choreography, optional media.
 export const clamp=x=>Math.max(0,Math.min(1,x));
 export const progress=(top,height,viewport)=>clamp((viewport-top)/(viewport+Math.max(1,height)));
@@ -44,6 +45,7 @@ export function fieldVelocity(x,y,z,phase,mouse){const a=Math.sin(x*.007+phase)*
 export function project(x,y,z,w,h,scroll){const scale=.78+.38*clamp(z);return {x:w*.5+(x-w*.5)*scale+Math.sin(scroll*5+z*2)*24*z,y:h*.5+(y-h*.5)*scale-Math.sin(scroll*4)*30*z}}
 export function mountExperience(root=document){
  const canvas=root.querySelector('#environment'),ctx=canvas?.getContext('2d'),button=root.querySelector('#motion'),scenes=[...root.querySelectorAll('[data-scene]')],links=[...root.querySelectorAll('#chapters a')],media=matchMedia('(prefers-reduced-motion: reduce)'),abort=new AbortController(),signal=abort.signal;
+ const passages=[...root.querySelectorAll('[data-passage]')].map(el=>({el,path:el.querySelector('.passage-path'),echo:el.querySelector('.passage-echo')}));
  const planes=[...root.querySelectorAll('[data-plane]')].map(el=>({el,slot:el.parentElement,group:el.closest('.showcase,.products,.hero,.about')||el.parentElement,side:Number(el.dataset.side)||1,kind:el.dataset.plane})),stages=[...root.querySelectorAll('.feature-stage')],videos=[...root.querySelectorAll('video[data-scrub]')];
  let paused=false,w=0,h=0,frame=0,scrollFrame=0,phase=0,prev=0,active=null,scroll=0,smoothedScroll=0,color=[49,94,120],target=color.slice(),mouse={x:-1000,y:-1000,force:0},slow=0,particles=[],pulses=[];
  const seed=(layer)=>({x:Math.random()*w,y:Math.random()*h,z:layer/3+.08+Math.random()*.18,layer,pace:.5+Math.random()*.9,life:180+Math.random()*500,offset:Math.random()*Math.PI*2,previous:null});
@@ -57,7 +59,8 @@ export function mountExperience(root=document){
  // Read stable flow boxes before writing transforms. Never measure the moving plane itself.
  const groupRects=new Map();
  const poses=planes.map(p=>{if(!groupRects.has(p.group)){const b=p.group.getBoundingClientRect();groupRects.set(p.group,{top:b.top,bottom:b.bottom,height:b.height,left:b.left,width:b.width})}const r=p.slot.getBoundingClientRect();return {p,r,g:groupRects.get(p.group)}}).filter(({r})=>r.bottom>=-160&&r.top<=viewport+160);
- for(const {p,r,g} of poses){const relativeX=g.width>0?(r.left+r.width*.5-g.left-g.width*.5)/(g.width*.5):p.side;const groupP=progress(g.top,g.height,viewport),localP=progress(r.top,r.height,viewport);applyPose(p.el,cohesivePose(groupP,localP,p.side,compact,p.kind,relativeX));}
+ for(const {p,r,g} of poses){const relativeX=g.width>0?(r.left+r.width*.5-g.left-g.width*.5)/(g.width*.5):p.side;const groupP=progress(g.top,g.height,viewport),localP=progress(r.top,r.height,viewport);const pose=cohesivePose(groupP,localP,p.side,compact,p.kind,relativeX),fold=foldOffset(groupP,p.side,compact,p.kind);for(const key of ['x','y','z','rx','ry','rz'])pose[key]+=fold[key];pose.scale*=fold.scale;applyPose(p.el,pose);}
+ for(const {el,path,echo} of passages){const r=rect(el);if(r.bottom< -100||r.top>viewport+100)continue;const p=progress(r.top,r.height,viewport),state=passageState(p,compact),d=geometry(el.dataset.passage,p);path?.setAttribute('d',d);echo?.setAttribute('d',d);for(const [key,value] of Object.entries(state))el.style.setProperty('--passage-'+key,value.toFixed(4)+(['turn'].includes(key)?'deg':['shift','split'].includes(key)?'px':''));}
  for(const {el,top,bottom,height} of rects){if(bottom<=0||top>=viewport)continue;const v=el.querySelector('video[data-scrub]');if(v&&Number.isFinite(v.duration)&&v.duration>0&&!v.seeking){const r=el.querySelector('.showcase')?rect(el.querySelector('.showcase')):{top,height};const t=progress(r.top,r.height,viewport)*Math.max(0,v.duration-.05);if(Math.abs(v.currentTime-t)>.08)v.currentTime=t}}
  }
  function schedule(){if(!scrollFrame)scrollFrame=requestAnimationFrame(update)}

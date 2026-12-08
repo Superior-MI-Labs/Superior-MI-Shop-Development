@@ -1,12 +1,23 @@
 import {mountExperience} from './experience.js';
+import {geometry} from './dimensional.js';
 const store='https://eduvhf-zd.myshopify.com';
 const e=(tag,cls,text)=>{const el=document.createElement(tag);if(cls)el.className=cls;if(text)el.textContent=text;return el};
 function anchor(label,href,cls){const a=e('a',cls,label);a.href=href;return a}
 function img(src,alt){const el=e('img');el.src=src;el.alt=alt;el.loading='lazy';el.width=600;el.height=600;el.addEventListener('error',()=>el.replaceWith(e('span','image-fallback','Product image unavailable')),{once:true});return el}
+const passageSpecs=[
+ {mode:'fold',label:'01 / THE CURRENT',title:'Follow the current.',description:'A different perspective reveals new possibilities.',accent:'#315e78'},
+ {mode:'mirror',label:'02 / REFLECTION',title:'Look a little closer.',description:'Individual details make the ordinary extraordinary.',accent:'#526b92'},
+ {mode:'orbit',label:'03 / CONNECTION',title:'Everything connects.',description:'Find the details that bring your own style together.',accent:'#98724e'}
+];
+function makePassage(spec){const section=e('section','passage');section.dataset.passage=spec.mode;section.style.setProperty('--passage-accent',spec.accent);
+ const visual=e('div','passage-visual');visual.setAttribute('aria-hidden','true');const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');svg.setAttribute('viewBox','0 0 800 420');svg.setAttribute('preserveAspectRatio','xMidYMid meet');
+ for(const cls of ['passage-echo','passage-path']){const p=document.createElementNS(ns,'path');p.setAttribute('class',cls);p.setAttribute('d',geometry(spec.mode,.5));svg.append(p)}
+ visual.append(e('div','passage-halo'),svg,e('div','passage-lens'));const caption=e('div','passage-caption glass etched');caption.append(e('p','eyebrow',spec.label),e('h2',null,spec.title),e('p',null,spec.description));section.append(visual,caption);return section}
 async function init(){
  const response=await fetch(new URL('./collections.json',import.meta.url));if(!response.ok)throw Error('Fixtures unavailable');const collections=await response.json();
  const scenes=document.querySelector('#scenes'),nav=document.querySelector('#chapters');scenes.replaceChildren();
  for(const [i,c] of collections.entries()){if(!c.products?.length)continue;const number=String(i+1).padStart(2,'0'),link=anchor('','#'+c.id);link.append(e('small',null,number),e('span',null,c.label));nav.append(link);
+ const passage=passageSpecs[i%passageSpecs.length];scenes.append(makePassage(passage));
  const chapter=e('section','chapter');chapter.id=c.id;chapter.dataset.scene='';chapter.dataset.accent=c.accent;chapter.style.setProperty('--chapter-accent',c.accent);
  const heading=e('div','chapter-heading');heading.append(e('p','eyebrow','COLLECTION / '+number),e('span',null,c.label.toUpperCase()));chapter.append(heading);
  const showcase=e('div','showcase'),copy=e('div','showcase-copy glass etched');copy.dataset.plane='description';copy.dataset.side=String(i%2?1:-1);copy.append(e('p','eyebrow',c.label.toUpperCase()),e('h2',null,c.title),e('p',null,c.description),anchor('Shop '+c.label+' ↗',store+'/collections/'+c.catalog,'primary'));

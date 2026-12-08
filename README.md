@@ -22,3 +22,6 @@ The scroll controller computes reversible entrance, stable reading and departure
 
 ## Depth pathway v0.7
 A shared group phase and focal point synchronize independent glass planes. Their curved entrance and departure use local layout coordinates, and the middle reading zone returns to neutral geometry. Clicking exposed background creates a radial traveling pulse; Shift-click creates a temporary vortex. An accessible Stir current control offers the same effect. The existing projected swimmers respond to these bounded impulses; no second canvas or interception of product/cart clicks. A maximum of six transient disturbances, reduced-motion and pause support keep the effect bounded.
+
+## v0.8 — dimensional passages
+Three compact, optional decorative interludes use real 4D-to-3D-to-2D tesseract projection, mirrored recursive diamonds, and nested celestial orbits. The same native scroll phase controls geometry, zoom, rotation, glow, fade and simulated optical displacement. Glass poses incorporate a bounded projected fold while preserving neutral reading geometry. No additional animation loop, raster asset, forced scroll or purchase gate. Optical refraction is stylized, not a physical ray-tracing simulation. Existing swimmers and interactive disturbances remain intact.
