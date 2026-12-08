@@ -125,8 +125,8 @@ void main(){
  shared=rot(u_localRotation.z*.32)*shared*localScale+u_localView.xy;
  float chemistry=0.;if(u_extraB.x>.001){chemistry=texture(u_reaction,fract(shared*.28+.5)).r;shared+=u_extraB.x*.12*vec2(sin(chemistry*6.+shared.y),cos(chemistry*6.+shared.x));}
  // Compute complex orbit once per pixel, then feed its orbit-trap signal into volumetric geometry.
- vec2 orbitSample=vec2(0.);float orbitBoundary=0.;
- if(u_weights.w>.002){orbitSample=fractal(rot(phase*.45)*shared*exp(-u_zoom));orbitBoundary=exp(-orbitSample.y*18.);}
+ vec2 q=rot(phase*.45)*shared*exp(-u_zoom),orbitSample=vec2(0.);float orbitBoundary=0.;
+ if(u_weights.w>.002){orbitSample=fractal(q);orbitBoundary=exp(-orbitSample.y*18.);}
  float resonance=u_resonance.x*u_ecology;
  float branchStrength=u_ecology*detail;
  for(int i=0;i<16;i++){
@@ -183,7 +183,7 @@ void main(){
   if(travel<7.&&d<.012){float e=.006;vec3 normal=normalize(vec3(bulbDE(bp+vec3(e,0,0))-bulbDE(bp-vec3(e,0,0)),bulbDE(bp+vec3(0,e,0))-bulbDE(bp-vec3(0,e,0)),bulbDE(bp+vec3(0,0,e))-bulbDE(bp-vec3(0,0,e)))+vec3(.00001));float lit=.2+.8*max(0.,dot(normal,normalize(vec3(-.5,.8,-.7))));float rim=pow(1.-abs(dot(normal,rd)),2.);float lines=ridge(length(bp)*34.+atan(bp.y,bp.x)*5.,9.);col=mix(col,col*.35+palette(length(bp)*5.)*(lit*.47+rim*.6+lines*.22),u_extraB.y*.78);}
  }
  if(u_weights.w>.002){
-  vec2 q=rot(phase*.45)*shared*exp(-u_zoom);vec2 f=orbitSample;float n=f.x;
+  vec2 f=orbitSample;float n=f.x;
   float contour=ridge(n*2.2,4.7),fine=ridge(n*7.6,10.)+detail*.3*ridge(n*12.3,15.),inside=smoothstep(50.,52.,n);
   float stream=clamp(pow(.5+.5*sin(n*.65+log(max(.001,length(q)))*7.-t*.75),10.)+memory*.20,0.,1.);
   float rim=exp(-f.y*26.)*.5;
