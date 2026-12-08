@@ -9,6 +9,9 @@ uniform vec3 u_color,u_camera;
 uniform vec4 u_weights,u_pulses[4],u_wakes[12],u_gesture,u_motion;
 uniform vec2 u_wakeDir[12];
 uniform float u_influence,u_tool;
+uniform vec3 u_extraA,u_extraB;
+uniform highp sampler3D u_lorenz;
+uniform sampler2D u_reaction;
 uniform float u_lattice,u_phase,u_time,u_bend,u_zoom,u_dimension,u_julia,u_roll,u_force;
 mat2 rot(float a){return mat2(cos(a),sin(a),-sin(a),cos(a));}
 float hash(vec2 v){return fract(sin(dot(v,vec2(127.1,311.7)))*43758.5453);}
@@ -38,6 +41,11 @@ float hyperEdge(vec3 p,float phase){
  float d6=max(0.,dot(e,e)+dot(f,f)-pow(max(mx,max(max(f.x,f.y),f.z)),2.));
  return sqrt(mix(mix(d4,d5,smoothstep(4.,5.,u_dimension)),d6,smoothstep(5.,6.,u_dimension)));
 }
+// Stereographic lift to S3 and the Hopf map S3 -> S2; fibers share a base point.
+vec3 hopfMap(vec3 p){float d=dot(p,p)+1.;vec4 q=vec4(2.*p,d-2.)/d;return vec3(2.*(q.x*q.z+q.y*q.w),2.*(q.y*q.z-q.x*q.w),dot(q.xy,q.xy)-dot(q.zw,q.zw));}
+// Power-eight Mandelbulb distance estimator. Bounded raymarch for the volumetric movement.
+float bulbDE(vec3 p){vec3 z=p;float dr=1.,r=0.;for(int i=0;i<7;i++){r=length(z);if(r>2.5)break;r=max(r,.0001);float theta=acos(clamp(z.z/r,-1.,1.))*8.,phi=atan(z.y,z.x)*8.;dr=pow(r,7.)*8.*dr+1.;float zr=pow(r,8.);z=zr*vec3(sin(theta)*cos(phi),sin(theta)*sin(phi),cos(theta))+p;}return max(.0005,.5*log(max(r,.0001))*r/dr);}
+float quasi(vec3 p){float w=0.;for(int i=0;i<5;i++){float a=float(i)*1.25663706;w+=cos(dot(p.xy,vec2(cos(a),sin(a)))*4.4+p.z*.72);}return w/5.;}
 void main(){
  vec2 uv=(gl_FragCoord.xy*2.-u_res)/u_res.y;float t=u_time,phase=u_phase*6.2831853;
  // Bounded directional wakes retain energy and act on all field operators.
@@ -62,13 +70,21 @@ void main(){
  vec3 col=vec3(.003,.009,.021);float depth=sin(phase)*9.+u_motion.x*.72*u_influence,flow=t*.25,op=0.;
  // The Julia-to-lattice bridge shares a coordinate deformation before either density is evaluated.
  float bridge=smoothstep(.59,.65,u_phase)*(1.-smoothstep(.76,.83,u_phase));
+ float mirrorBridge=smoothstep(.375,.411,u_phase)*(1.-smoothstep(.465,.5,u_phase));
+ float juliaBridge=smoothstep(.5,.532,u_phase)*(1.-smoothstep(.59,.625,u_phase));
  vec2 fold=sin(uv.yx*3.+vec2(phase,-phase));
  vec2 shared=uv+fold*bridge*.12;
+ // Mirror cells bend into complex-plane petals, then unwind into the Julia field.
+ vec2 folded=rot(.45*sin(phase))*shared;vec2 cell=abs(mod(folded+1.1,2.2)-1.1);
+ shared+=mirrorBridge*.28*(rot(-.45*sin(phase))*cell-shared*.32);
+ float ra=length(shared),aa=atan(shared.y,shared.x);shared+=juliaBridge*.11*vec2(cos(aa*3.+ra*4.),sin(aa*3.+ra*4.));
+ float chemistry=0.;if(u_extraB.x>.001){chemistry=texture(u_reaction,fract(shared*.28+.5)).r;shared+=u_extraB.x*.12*vec2(sin(chemistry*6.+shared.y),cos(chemistry*6.+shared.x));}
  for(int i=0;i<16;i++){
   float z=.48+float(i)*.45;
   vec3 p=vec3(shared*z+u_camera.xy*.48+vec2(sin(depth+z*.7),cos(depth*.7+z*.5))*.32,z+u_camera.z*3.);
   p.xy=rot(.19*sin(p.z*.75+phase))*p.xy;
  p.xy+=bridge*.13*sin(p.yx*2.1+p.z*.35);
+ p.xy+=mirrorBridge*.18*sin(p.yx*3.2+p.z*.46)+juliaBridge*.12*sin(p.yx*2.3-p.z*.39);
   float r=length(p.xy),a=atan(p.y,p.x);
   float rp=a*7.+r*1.45-p.z*.88+sin(a*3.+p.z*.46)*1.15;
   float ribbon=ridge(rp,7.5)*(.23+.77*exp(-pow((r-1.5-.35*sin(p.z*.8+phase))/1.8,2.)));
@@ -81,9 +97,20 @@ void main(){
  // Fine recursive subcells emerge during movements 6–7, at a restrained strength.
  if(bridge>.001){vec3 nested=mod(h*2.1+1.6,3.2)-1.6;lattice+=bridge*.22*exp(-hyperEdge(nested,sin(phase)*2.+p.z*.18+.7)*19.);}
   float signal=pow(.5+.5*sin((p.x+p.y+p.z)*5.-flow*5.),12.);
+  float newDensity=0.;
+  if(u_extraA.x>.001){vec3 lp=vec3(rot(sin(phase)*.7)*p.xy,p.z-3.4);vec3 tc=lp/vec3(6.,6.,7.)+.5;if(all(greaterThan(tc,vec3(0.)))&&all(lessThan(tc,vec3(1.))))newDensity+=u_extraA.x*texture(u_lorenz,tc).r*(.4+packet*.9);}
+  if(u_extraA.y>.001){vec3 gp=p*1.25;float gy=dot(sin(gp),cos(gp.yzx));newDensity+=u_extraA.y*exp(-abs(gy)*9.)*(.13+.42*signal);}
+  if(u_extraA.z>.001){vec3 hp=hopfMap(p*.47-vec3(0.,0.,1.1));float latitude=acos(clamp(hp.z,-1.,1.));float longitude=atan(hp.y,hp.x);float fibers=exp(-abs(sin(latitude*5.))*12.-abs(sin(longitude*6.))*12.);newDensity+=u_extraA.z*fibers*(.4+signal*.8);}
+  if(u_extraB.x>.001){float chem=texture(u_reaction,fract(p.xy*.18+vec2(p.z*.04,-p.z*.03)+.5)).r;newDensity+=u_extraB.x*exp(-abs(chem-.42)*14.)*(.10+.34*packet);}
+  if(u_extraB.z>.001){float qv=quasi(p);newDensity+=u_extraB.z*exp(-abs(qv-.16)*20.)*(.15+.46*signal);}
   float fog=exp(-z*.25),fluid=u_weights.x*(ribbon*(.19+packet*.63)+thread*.10),crystal=u_weights.z*(edges*(.16+signal*.37)+planes*.20),hyper=u_lattice*lattice*(.21+signal*.68);
   vec3 c=mix(palette(rp*.22+z*.42),spectral(a+z*.65+phase)*.85,.17+u_weights.z*.23);
-  col+=c*(fluid+crystal+hyper)*fog*(1.-op*.22);op=min(1.,op+(fluid+crystal+hyper)*.08);
+  col+=c*(fluid+crystal+hyper+newDensity)*fog*(1.-op*.22);op=min(1.,op+(fluid+crystal+hyper+newDensity)*.08);
+ }
+ if(u_extraB.y>.002){
+  vec3 ro=vec3(0.,0.,-3.5),rd=normalize(vec3(shared*.72,1.));float travel=0.,d=0.;vec3 bp=ro;
+  for(int j=0;j<36;j++){bp=ro+rd*travel;bp.xz=rot(sin(phase)*.5)*bp.xz;bp.xy=rot(.3+sin(phase)*.35)*bp.xy;d=bulbDE(bp);if(d<.003||travel>7.)break;travel+=max(.005,d*.82);}
+  if(travel<7.&&d<.012){float e=.006;vec3 normal=normalize(vec3(bulbDE(bp+vec3(e,0,0))-bulbDE(bp-vec3(e,0,0)),bulbDE(bp+vec3(0,e,0))-bulbDE(bp-vec3(0,e,0)),bulbDE(bp+vec3(0,0,e))-bulbDE(bp-vec3(0,0,e)))+vec3(.00001));float lit=.2+.8*max(0.,dot(normal,normalize(vec3(-.5,.8,-.7))));float rim=pow(1.-abs(dot(normal,rd)),2.);float lines=ridge(length(bp)*34.+atan(bp.y,bp.x)*5.,9.);col=mix(col,col*.35+palette(length(bp)*5.)*(lit*.47+rim*.6+lines*.22),u_extraB.y*.78);}
  }
  if(u_weights.w>.002){
   vec2 q=rot(phase*.45)*shared*exp(-u_zoom);vec2 f=fractal(q);float n=f.x;
@@ -91,7 +118,8 @@ void main(){
   float stream=clamp(pow(.5+.5*sin(n*.65+log(max(.001,length(q)))*7.-t*.75),10.)+memory*.20,0.,1.);
   float rim=exp(-f.y*26.)*.5;
   vec3 fc=palette(n*.31)*(.10+.68*contour+.22*fine+.9*stream*contour+rim)+spectral(n*.16+phase)*rim*.55;fc*=1.-inside*.88;
-  col=mix(col*.62,fc+col*.30,u_weights.w*.87);
+  float coupling=mirrorBridge*.35+juliaBridge*.22;
+  col=mix(col*.62,fc+col*(.30+coupling),u_weights.w*.87);
  }
  float ring=exp(-abs(radius-horizon)*45.)*g,ring2=exp(-abs(radius-horizon-.07)*17.)*g;
  float arc=.48+.52*pow(.5+.5*cos(ang*2.+phase),3.);
