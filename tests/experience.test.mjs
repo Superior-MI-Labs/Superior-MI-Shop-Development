@@ -1,0 +1,2 @@
+import assert from 'node:assert/strict';import {clamp,progress,activeScene} from '../assets/experience.js';
+assert.equal(clamp(-1),0);assert.equal(clamp(2),1);assert.equal(progress(800,400,800),0);assert.equal(progress(-400,400,800),1);assert.ok(progress(0,400,800)>progress(400,400,800));assert.equal(activeScene([{top:0,bottom:200},{top:200,bottom:900}],336,800).top,200);assert.equal(activeScene([{top:900,bottom:1000}],336,800),null);console.log('Scroll math tests passed');

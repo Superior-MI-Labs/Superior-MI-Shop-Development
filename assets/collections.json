@@ -1,0 +1,67 @@
+[
+  {
+    "id": "tabletop",
+    "label": "Tabletop & Gaming",
+    "title": "Forge your adventure.",
+    "description": "Distinctive dice and details for the stories you bring to the table.",
+    "accent": "#426c61",
+    "media": null,
+    "products": [
+      {
+        "name": "Arcane resin dice",
+        "price": "42.00",
+        "image": "https://cdn.shopify.com/s/files/1/0926/5994/1398/files/9130194c49f7c0a8e9b925f1cb7e7b18.png?v=15073773"
+      },
+      {
+        "name": "Collector’s dice set",
+        "price": "48.00",
+        "image": "https://cdn.shopify.com/s/files/1/0926/4031/3366/files/433b3663bf9326548a100629e4903415.png?v=17177066"
+      },
+      {
+        "name": "Multicolor dice set",
+        "price": "14.99",
+        "image": "https://cdn.shopify.com/s/files/1/0926/5994/1398/files/002e9b5548bfbb33597e7471a0a2b894.png?v=13110477"
+      }
+    ]
+  },
+  {
+    "id": "apparel",
+    "label": "Apparel",
+    "title": "Wear your own story.",
+    "description": "Express your character beyond the ordinary.",
+    "accent": "#475677",
+    "media": null,
+    "products": [
+      {
+        "name": "Embroidered medieval hoodie",
+        "price": "85.00",
+        "image": "https://cdn.shopify.com/s/files/1/0926/4031/3366/files/294a58d3a3ca5d712e39f4a0eff423da.png?v=13128826"
+      },
+      {
+        "name": "Gothic-style hoodie",
+        "price": "65.00",
+        "image": "https://cdn.shopify.com/s/files/1/0926/4031/3366/files/3cabc589fb1d2550ec01a6a97b5ba069.png?v=13065990"
+      }
+    ]
+  },
+  {
+    "id": "accessories",
+    "label": "Accessories",
+    "title": "Make it yours.",
+    "description": "Small details with distinctive character.",
+    "accent": "#76553c",
+    "media": null,
+    "products": [
+      {
+        "name": "Fantasy leather bracelet",
+        "price": "34.99",
+        "image": "https://cdn.shopify.com/s/files/1/0926/4031/3366/files/6f9391e95074ee0fb03f28c11d6f8448.png?v=13106276"
+      },
+      {
+        "name": "Leather cuff bracelet",
+        "price": "45.00",
+        "image": "https://cdn.shopify.com/s/files/1/0926/4031/3366/files/1dd8357f5bccb8990a24e2d907450772.png?v=13208242"
+      }
+    ]
+  }
+]
