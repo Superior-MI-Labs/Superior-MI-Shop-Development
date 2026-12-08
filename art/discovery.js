@@ -1,17 +1,37 @@
 // Three persistent local-chart anchors per domain. Projection and picking share
 // the exact screen coordinates supplied to the optical renderer.
-// These are navigable artistic landmarks, not intersections of implicit surfaces.
+// Roots of two shared implicit carrier fields, on a fixed local chart plane.
 import {domainIndex,availableConnections,MAX_NESTING} from './explore.js';
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const rotate=(x,y,a)=>[x*Math.cos(a)-y*Math.sin(a),x*Math.sin(a)+y*Math.cos(a)];
 export const ANCHOR_COUNT=3;
+export const CHART_Z=.32;
+export const carrierPhase=index=>index*.61;
+// The same equations are evaluated by the shader. Roots F=G=0 are entrances.
+export function carrierAt(x,y,phase){
+ return [Math.sin((x-.07*Math.sin(3.1*y+phase))*Math.PI/.65),y-.34-.12*Math.cos(4*x+phase)+.04*Math.sin(3*y+phase)];
+}
 export function chartAnchors(index){
- const phase=index*.61;
+ const phase=carrierPhase(index);
  return Array.from({length:ANCHOR_COUNT},(_,i)=>{
-  const x=[-.68,0,.68][i]+.055*Math.sin(phase+i*2);
-  const y=[.27,.55,.24][i]+.045*Math.cos(phase+i*1.7);
-  return {choice:i,point:[x,y,.28+.12*Math.sin(phase+i*1.9)],radius:.12+.02*Math.cos(phase+i)};
+  const center=(i-1)*.65;let x=center,y=.34;
+  // A contraction iteration solves the coupled equations around each distinct root.
+  for(let j=0;j<24;j++){x=center+.07*Math.sin(3.1*y+phase);y=.34+.12*Math.cos(4*x+phase)-.04*Math.sin(3*y+phase)}
+  return {choice:i,point:[x,y,CHART_Z],radius:.12+.015*Math.cos(phase+i)};
  });
+}
+// Inverse of projectAnchor on the carrier plane. Ray transformed back into chart space.
+export function screenToChart(focus,pose){
+ if(!focus?.every(Number.isFinite))return null;
+ const scale=Math.exp(-pose.depth*.48);
+ const inverse=(v)=>{let [x,y,z]=v;[x,y]=rotate(x,y,pose.twist*.32);[y,z]=rotate(y,z,pose.pitch);[x,z]=rotate(x,z,pose.yaw);return [x,y,z]};
+ const o=inverse([0,0,-1/.36]),v=inverse([focus[0]*scale*.36,focus[1]*scale*.36,1]);
+ o[0]+=pose.x;o[1]+=pose.y;o[2]+=pose.travel*.13;
+ if(Math.abs(v[2])<.001)return null;
+ const t=(CHART_Z-o[2])/v[2];
+ if(t<=0||t>40)return null;
+ const p=[o[0]+v[0]*t,o[1]+v[1]*t];
+ return p.every(Number.isFinite)?p:null;
 }
 export function projectAnchor(anchor,pose,aspect){
  // Invert the local planar scale/offset, then approximate perspective under orbit.

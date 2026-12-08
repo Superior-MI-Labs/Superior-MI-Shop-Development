@@ -14,6 +14,9 @@ uniform highp sampler3D u_lorenz;
 uniform sampler2D u_reaction,u_feedback;
 uniform float u_hdr,u_feedbackEnabled;
 uniform vec4 u_localView,u_localRotation,u_portal,u_landmarks[3];
+uniform vec4 u_traces[16];
+uniform vec2 u_traceDir[16];
+uniform float u_chartPhase,u_chartActive,u_carrierVisible;
 uniform float u_lattice,u_phase,u_time,u_bend,u_zoom,u_dimension,u_julia,u_roll,u_force;
 mat2 rot(float a){return mat2(cos(a),sin(a),-sin(a),cos(a));}
 float hash(vec2 v){return fract(sin(dot(v,vec2(127.1,311.7)))*43758.5453);}
@@ -48,6 +51,10 @@ vec3 hopfMap(vec3 p){float d=dot(p,p)+1.;vec4 q=vec4(2.*p,d-2.)/d;return vec3(2.
 // Power-eight Mandelbulb distance estimator. Bounded raymarch for the volumetric movement.
 float bulbDE(vec3 p){vec3 z=p;float dr=1.,r=0.;for(int i=0;i<7;i++){r=length(z);if(r>2.5)break;r=max(r,.0001);float theta=acos(clamp(z.z/r,-1.,1.))*8.,phi=atan(z.y,z.x)*8.;dr=pow(r,7.)*8.*dr+1.;float zr=pow(r,8.);z=zr*vec3(sin(theta)*cos(phi),sin(theta)*sin(phi),cos(theta))+p;}return max(.0005,.5*log(max(r,.0001))*r/dr);}
 float quasi(vec3 p){float w=0.;for(int i=0;i<5;i++){float a=float(i)*1.25663706;w+=cos(dot(p.xy,vec2(cos(a),sin(a)))*4.4+p.z*.72);}return w/5.;}
+// Match discovery.js projection on the common local carrier plane.
+vec3 inverseChart(vec3 p){p.xy=rot(u_localRotation.z*.32)*p.xy;p.yz=rot(u_localRotation.y)*p.yz;p.xz=rot(u_localRotation.x)*p.xz;return p;}
+vec3 chartPoint(vec2 uv){float s=exp(-u_localView.z*.48);vec3 o=inverseChart(vec3(0.,0.,-1./.36))+vec3(u_localView.xy,u_localView.w*.13);vec3 v=inverseChart(vec3(uv*s*.36,1.));if(abs(v.z)<.001)return vec3(0.);float t=(.32-o.z)/v.z;if(t<=0.||t>40.)return vec3(0.);return vec3((o+v*t).xy,1.);}
+vec2 carrier(vec2 p){return vec2(sin((p.x-.07*sin(3.1*p.y+u_chartPhase))*3.14159265359/.65),p.y-.34-.12*cos(4.*p.x+u_chartPhase)+.04*sin(3.*p.y+u_chartPhase));}
 void main(){
  vec2 uv=(gl_FragCoord.xy*2.-u_res)/u_res.y;float t=u_time,phase=u_phase*6.2831853;
  // Bounded directional wakes retain energy and act on all field operators.
@@ -55,6 +62,16 @@ void main(){
  vec2 warp=vec2(0.);float memory=0.,waveLight=0.;
  // Discoverable convergence points deform the common field before any operator samples it.
  vec3 landmarkLight=vec3(0.);float convergence=0.;
+ float chartEnergy=0.;vec3 chart=vec3(0.);vec2 carrierValue=vec2(0.);
+ if(u_chartActive>.001){chart=chartPoint(uv);if(chart.z>.5){carrierValue=carrier(chart.xy);vec2 direction=vec2(0.);
+  for(int j=0;j<16;j++){vec4 trace=u_traces[j];if(trace.z<.004)continue;vec2 delta=chart.xy-trace.xy,axis=u_traceDir[j];float along=dot(delta,axis),across=dot(delta,vec2(-axis.y,axis.x));float e=trace.z*exp(-across*across*90.-along*along*14.);chartEnergy+=e;direction+=axis*e;}
+  chartEnergy=clamp(chartEnergy,0.,1.5)*u_chartActive*u_influence;
+  warp+=direction*.035*u_chartActive;memory+=chartEnergy*.5;
+  // Both carrier isocontours are visible only near their intersections, not a full-screen grid.
+  float crossField=exp(-abs(carrierValue.x)*9.-abs(carrierValue.y)*12.);
+  float strands=exp(-abs(carrierValue.x)*15.-abs(carrierValue.y)*3.)+exp(-abs(carrierValue.y)*35.-abs(carrierValue.x)*3.);
+  convergence+=crossField*.22*u_chartActive*u_carrierVisible;landmarkLight+=u_color*(strands*.035+crossField*.08)*u_chartActive*u_carrierVisible;
+ }}
  for(int j=0;j<3;j++){vec4 node=u_landmarks[j];if(node.z<=0.)continue;vec2 d=uv-node.xy;float r=length(d),rho=r/node.z,angle=atan(d.y,d.x);float focus=node.w;
   float pull=exp(-rho*rho*.48)*focus;warp+=d*pull*.32+vec2(-d.y,d.x)*pull*.23;
   convergence+=pull*.3;
@@ -153,7 +170,7 @@ void main(){
  col+=spectral(ang*1.5+radius*8.+phase)*ring*arc*1.4+palette(ang)*ring2*.42;
  col*=1.-(1.-smoothstep(horizon*.65,horizon*.98,radius))*g*.96;
  vec2 st=uv*140.;float star=pow(hash(floor(st)),38.)*exp(-length(fract(st)-.5)*16.);col+=star*palette(phase)*.13;
- col+=palette(phase)*(.045*memory+.04*waveLight+.035*pm*rest)+landmarkLight;
+ col+=palette(phase)*(.045*memory+.04*waveLight+.035*pm*rest+.085*chartEnergy)+landmarkLight;
  if(u_portal.w>.5){float pr=length((gl_FragCoord.xy*2.-u_res)/u_res.y-u_portal.xy);col+=palette(pr*8.+phase)*u_portal.z*exp(-abs(pr-.6)*12.)*.045;}
  float vig=1.-.38*smoothstep(.7,2.,length(uv));vec3 radiance=max(vec3(0.),col*vig*1.45);frag=vec4(u_hdr>.5?radiance:1.-exp(-radiance),1.);
 }
