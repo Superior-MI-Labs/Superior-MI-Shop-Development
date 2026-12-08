@@ -17,7 +17,7 @@ uniform vec4 u_localView,u_localRotation,u_portal,u_landmarks[3];
 uniform vec4 u_traces[16];
 uniform vec2 u_traceDir[16];
 uniform float u_chartPhase,u_chartActive,u_carrierVisible;
-uniform vec4 u_couplings,u_resonance;
+uniform vec4 u_couplings,u_resonance,u_harmonic;
 uniform float u_ecology;
 uniform float u_lattice,u_phase,u_time,u_bend,u_zoom,u_dimension,u_julia,u_roll,u_force;
 mat2 rot(float a){return mat2(cos(a),sin(a),-sin(a),cos(a));}
@@ -53,6 +53,11 @@ vec3 hopfMap(vec3 p){float d=dot(p,p)+1.;vec4 q=vec4(2.*p,d-2.)/d;return vec3(2.
 // Unit tangent to a Hopf fiber: stereographic inverse differential of the common S3 phase rotation.
 vec3 hopfTangent(vec3 p){float d=dot(p,p)+1.;vec4 q=vec4(2.*p,d-2.)/d;vec4 dq=vec4(-q.y,q.x,-q.w,q.z);return normalize(dq.xyz+p*dq.w+vec3(.000001));}
 float gyroid(vec3 p){return dot(sin(p),cos(p.yzx));}
+// Analytic optical response of a thin luminous membrane: grazing Fresnel rim,
+// directional specular reflection and interference tint. Artistic, not ray-traced glass.
+vec3 membraneOptics(vec3 normal,vec3 view,float phase){vec3 n=normalize(normal+vec3(.000001)),v=normalize(view+vec3(.000001));float f=pow(1.-abs(dot(n,v)),4.);vec3 reflected=reflect(-v,n);float spec=pow(max(0.,dot(reflected,normalize(vec3(.45,.8,.5)))),18.);vec3 tint=spectral(phase+dot(n,v)*4.);return palette(phase)*(.22+.52*f)+tint*(.32*f+.58*spec);}
+// A toroidal winding on a thin implicit tube: (p,q)=(3,2) torus knot.
+float knottedFiber(vec3 p,float offset){float radial=length(p.xy),a=atan(p.y,p.x),b=atan(p.z,radial-1.1);float shell=abs(length(vec2(radial-1.1,p.z))-.36);return exp(-shell*28.-abs(sin((3.*a-2.*b+offset)*.5))*18.);}
 vec3 gyroidGradient(vec3 p){return cos(p)*cos(p.yzx)-sin(p.zxy)*sin(p);}
 // Power-eight Mandelbulb distance estimator. Bounded raymarch for the volumetric movement.
 float bulbDE(vec3 p){vec3 z=p;float dr=1.,r=0.;for(int i=0;i<7;i++){r=length(z);if(r>2.5)break;r=max(r,.0001);float theta=acos(clamp(z.z/r,-1.,1.))*8.,phi=atan(z.y,z.x)*8.;dr=pow(r,7.)*8.*dr+1.;float zr=pow(r,8.);z=zr*vec3(sin(theta)*cos(phi),sin(theta)*sin(phi),cos(theta))+p;}return max(.0005,.5*log(max(r,.0001))*r/dr);}
@@ -128,7 +133,11 @@ void main(){
  vec2 q=rot(phase*.45)*shared*exp(-u_zoom),orbitSample=vec2(0.);float orbitBoundary=0.;
  if(u_weights.w>.002){orbitSample=fractal(q);orbitBoundary=exp(-orbitSample.y*18.);}
  float resonance=u_resonance.x*u_ecology;
+ vec4 harmonic=u_harmonic*u_ecology;
+ float waveAmplitude=length(harmonic.xy);
  float branchStrength=u_ecology*detail;
+ // A local ecosystem grows richer with depth while retaining negative space.
+ float materialAmount=u_ecology*(.35+.65*detail);
  for(int i=0;i<16;i++){
   float z=.48+float(i)*.45;
   vec3 p=vec3(shared*z+u_camera.xy*.48+vec2(sin(depth+z*.7),cos(depth*.7+z*.5))*.32,z+u_camera.z*3.);
@@ -136,6 +145,8 @@ void main(){
   p.xz=rot(u_localRotation.x)*p.xz;p.yz=rot(u_localRotation.y)*p.yz;
   // Local detail emerges at different scales from the same coordinates.
   p.xy+=detail*.09*sin(p.yx*3.6+p.z*.7);
+ float wavePhase=dot(p,vec3(1.7,-1.3,2.1));float wave=dot(harmonic.xy,vec2(cos(wavePhase),sin(wavePhase)))+.35*dot(harmonic.zw,vec2(sin(wavePhase*.71),cos(wavePhase*.71)));
+ p+=wave*.065*sin(p.yzx*1.5+phase);
  // Neighbor fields deform a common sample position, not a separate composited image.
  if(u_couplings.x>.001)p.xy+=u_couplings.x*.23*orbitBoundary*sin(p.yx*4.+orbitSample.x*.13);
  if(u_couplings.z>.001){vec3 hp=p*.47-vec3(0.,0.,1.1);vec3 tangent=hopfTangent(hp);p+=tangent*u_couplings.z*.22*sin(p.z*.9+phase);}
@@ -149,7 +160,7 @@ void main(){
   float thread=ridge(rp*3.+.17*sin(p.z*2.),15.)*.25;
   thread+=detail*.17*ridge(rp*5.+sin(p.z*3.2+p.x),16.);
   float packet=pow(.5+.5*sin(p.z*4.1+r*2.6+a*2.-flow*4.),9.);
- packet=clamp(packet+memory*.18+pm*u_motion.y*.12+convergence*.32+resonance*.22,0.,1.);
+ packet=clamp(packet+memory*.18+pm*u_motion.y*.12+convergence*.32+resonance*.22+wave*.26,0.,1.);
   vec3 m=p;float edges=0.,planes=0.;
   for(int j=0;j<3;j++){m=abs(mod(m+1.45,2.9)-1.45)-vec3(.72);m.xy=rot(.32+sin(phase)*.12)*m.xy;float e=min(min(length(m.xy),length(m.xz)),length(m.yz));edges+=exp(-e*22.)/float(j+1);planes+=exp(-min(abs(m.x),abs(m.y))*18.)*.17;}
   vec3 h=mod(p+1.6,3.2)-1.6;float lattice=exp(-hyperEdge(h,sin(phase)*2.+p.z*.18)*13.);
@@ -158,24 +169,26 @@ void main(){
   if(branchStrength>.001){vec3 micro=mod(h*4.3+1.6,3.2)-1.6;lattice+=branchStrength*.085*exp(-hyperEdge(micro,sin(phase)*2.+p.z*.18+1.3)*24.);}
  lattice*=1.+u_couplings.x*orbitBoundary*.65;
  float signal=pow(.5+.5*sin((p.x+p.y+p.z)*5.-flow*5.),12.);
-  float newDensity=0.;
+  float newDensity=0.;vec3 materialLight=vec3(0.);
   if(u_extraA.x>.001){vec3 lp=vec3(rot(sin(phase)*.7)*p.xy,p.z-3.4);vec3 tc=lp/vec3(6.,6.,7.)+.5;if(all(greaterThan(tc,vec3(0.)))&&all(lessThan(tc,vec3(1.))))newDensity+=u_extraA.x*texture(u_lorenz,tc).r*(.4+packet*.9);}
   if(u_extraA.y>.001){vec3 gp=p*1.25;float gy=gyroid(gp),membrane=exp(-abs(gy)*9.);float growth=0.;
    if(u_couplings.y>.001){vec3 grad=gyroidGradient(gp);vec3 surface=gp-gy*grad/max(dot(grad,grad),.08);float chem=texture(u_reaction,fract(surface.xy*.18+surface.z*.07+.5)).r;growth=exp(-abs(chem-.42)*12.)*u_couplings.y;}
    newDensity+=u_extraA.y*membrane*(.13+.42*signal+.75*growth);
+   if(materialAmount>.001){vec3 normal=gyroidGradient(gp);materialLight+=u_extraA.y*membrane*materialAmount*membraneOptics(normal,vec3(-shared,1.),phase+growth*2.)*(.18+.17*resonance+.14*abs(wave));}
    if(branchStrength>.001)newDensity+=u_extraA.y*membrane*branchStrength*.12*exp(-abs(gyroid(gp*3.1))*12.);
   }
   if(u_extraA.z>.001){vec3 hpoint=p*.47-vec3(0.,0.,1.1),hp=hopfMap(hpoint);float latitude=acos(clamp(hp.z,-1.,1.));float longitude=atan(hp.y,hp.x);float fibers=exp(-abs(sin(latitude*5.))*12.-abs(sin(longitude*6.))*12.);
    // Common S3 phase advances along each fiber; the Hopf base point is unchanged.
    float alongFiber=atan(hpoint.y,hpoint.x);float traveling=pow(.5+.5*cos(alongFiber*3.-flow*3.),8.);
    newDensity+=u_extraA.z*fibers*(.4+mix(signal,traveling,u_ecology*.8)*.8+resonance*.35);
-   if(branchStrength>.001)newDensity+=u_extraA.z*branchStrength*.16*exp(-abs(sin(latitude*10.))*15.-abs(sin(longitude*12.))*15.);
+   if(branchStrength>.001){newDensity+=u_extraA.z*branchStrength*.16*exp(-abs(sin(latitude*10.))*15.-abs(sin(longitude*12.))*15.);vec3 knot=vec3(p.xy*.82,(p.z-3.1)*.62);newDensity+=u_extraA.z*branchStrength*.28*knottedFiber(knot,phase*.4)*(1.+abs(wave));}
   }
   if(u_extraB.x>.001){float chem=texture(u_reaction,fract(p.xy*.18+vec2(p.z*.04,-p.z*.03)+.5)).r;newDensity+=u_extraB.x*exp(-abs(chem-.42)*14.)*(.10+.34*packet);}
   if(u_extraB.z>.001){float qv=quasi(p);newDensity+=u_extraB.z*exp(-abs(qv-.16)*20.)*(.15+.46*signal+u_couplings.w*lattice*.6);}
   float fog=exp(-z*.25),fluid=u_weights.x*(ribbon*(.19+packet*.63)+thread*.10),crystal=u_weights.z*(edges*(.16+signal*.37)+planes*.20),hyper=u_lattice*lattice*(.21+signal*.68);
   vec3 c=mix(palette(rp*.22+z*.42),spectral(a+z*.65+phase)*.85,.17+u_weights.z*.23);
-  col+=c*(fluid+crystal+hyper+newDensity)*fog*(1.-op*.22);op=min(1.,op+(fluid+crystal+hyper+newDensity)*.08);
+  if(materialAmount>.001){float facets=exp(-min(min(abs(h.x),abs(h.y)),abs(h.z))*16.);vec3 axis=abs(h.x)<abs(h.y)?vec3(sign(h.x),0.,0.):vec3(0.,sign(h.y),0.);if(abs(h.z)<min(abs(h.x),abs(h.y)))axis=vec3(0.,0.,sign(h.z));materialLight+=u_lattice*lattice*facets*materialAmount*membraneOptics(axis,vec3(-shared,1.),phase+p.z*.4)*(.13+.22*orbitBoundary+.14*resonance);}
+  col+=(c*(fluid+crystal+hyper+newDensity)+materialLight)*fog*(1.-op*.22);op=min(1.,op+(fluid+crystal+hyper+newDensity)*.08);
  }
  if(u_extraB.y>.002){
   vec3 ro=vec3(0.,0.,-3.5+clamp(u_localView.w*.18,-.5,.75)),rd=normalize(vec3(shared*.72,1.));float travel=0.,d=0.;vec3 bp=ro;
@@ -196,7 +209,7 @@ void main(){
  col+=spectral(ang*1.5+radius*8.+phase)*ring*arc*1.4+palette(ang)*ring2*.42;
  col*=1.-(1.-smoothstep(horizon*.65,horizon*.98,radius))*g*.96;
  vec2 st=uv*140.;float star=pow(hash(floor(st)),38.)*exp(-length(fract(st)-.5)*16.);col+=star*palette(phase)*.13;
- col+=palette(phase)*(.045*memory+.04*waveLight+.035*pm*rest+.085*chartEnergy+.035*resonance)+landmarkLight;
+ col+=palette(phase)*(.045*memory+.04*waveLight+.035*pm*rest+.085*chartEnergy+.035*resonance+.018*waveAmplitude)+landmarkLight;
  if(u_portal.w>.5){float pr=length((gl_FragCoord.xy*2.-u_res)/u_res.y-u_portal.xy);col+=palette(pr*8.+phase)*u_portal.z*exp(-abs(pr-.6)*12.)*.045;}
  float vig=1.-.38*smoothstep(.7,2.,length(uv));vec3 radiance=max(vec3(0.),col*vig*1.45);frag=vec4(u_hdr>.5?radiance:1.-exp(-radiance),1.);
 }
