@@ -57,3 +57,22 @@ export function morphology(base,pose,s,index,time,strength){
  const formation=clamp(k*d*(.28+.72*activity));
  return [passage,topology,formation,k*d];
 }
+
+// Optional autonomous excitation is separate from passive graph evolution, preserving
+// its energy-decay contract. No clocks or random state outside the artwork.
+export function ambientExcitation(s,index,time,dt,strength){
+ if(!Number.isFinite(time)||!Number.isFinite(dt)||!connections[index]||strength<=0)return;
+ const cycle=.5+.5*Math.sin(time*.19+index*1.37);
+ const breath=cycle*cycle*(.55+.45*Math.sin(time*.071+index*.43)**2);
+ excite(s,index,clamp(dt,0,.1)*clamp(strength)*(.008+.032*breath));
+}
+export function spatialProfile(pose,s,index,time,strength){
+ const k=clamp(strength),d=localDetail(pose);if(k<=0||d<=0)return [0,0,0,0];
+ const t=Number.isFinite(time)?time:0,energy=s.energy[index]??0,maturity=s.maturity[index]??0;
+ const curve=k*d*(.55+.45*Math.sin(t*.075+index*.39)**2);
+ const scale=clamp(Math.max(0,pose.depth)/5.4,0,1)*3;
+ const fracture=clamp(k*d*(.12+.32*(.5+.5*Math.sin(t*.22+index))+energy*.42)*(1-maturity*.52));
+ return [curve,scale,fracture,k*d*(.38+.62*maturity)];
+}
+// Logarithmic scale blends adjacent levels continuously, including exact endpoints.
+export function scaleBlend(level){const v=clamp(level,0,3),i=Math.floor(v),f=v-i;return [2**i,2**Math.min(3,i+1),f*f*(3-2*f)]}
