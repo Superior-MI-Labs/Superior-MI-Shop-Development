@@ -21,6 +21,7 @@ uniform vec4 u_couplings,u_resonance,u_harmonic,u_morph,u_spatial;
 uniform float u_ecology;
 uniform float u_exhibit;
 uniform vec3 u_exhibitTint;
+uniform vec4 u_exhibitStyle,u_exhibitAnchors[3];
 uniform float u_lattice,u_phase,u_time,u_bend,u_zoom,u_dimension,u_julia,u_roll,u_force;
 mat2 rot(float a){return mat2(cos(a),sin(a),-sin(a),cos(a));}
 float hash(vec2 v){return fract(sin(dot(v,vec2(127.1,311.7)))*43758.5453);}
@@ -168,6 +169,8 @@ void main(){
  vec2 shared=uv+fold*bridge*.12;
  // A host may request a calm exhibition envelope; neutral for standalone art.
  shared=mix(shared,uv,u_exhibit*.38);
+ // Convergence around the host's actual exhibition rectangles, in the same screen chart.
+ if(u_exhibit>.001){vec2 screen=(gl_FragCoord.xy*2.-u_res)/u_res.y;for(int j=0;j<3;j++){vec4 anchor=u_exhibitAnchors[j];if(min(anchor.z,anchor.w)<.001)continue;vec2 delta=screen-anchor.xy;vec2 normalized=delta/max(anchor.zw,vec2(.03));float pull=exp(-dot(normalized,normalized)*.42)*u_exhibit;shared+=delta*pull*.17;}}
  // Mirror cells bend into complex-plane petals, then unwind into the Julia field.
  vec2 folded=rot(.45*sin(phase))*shared;vec2 cell=abs(mod(folded+1.1,2.2)-1.1);
  shared+=mirrorBridge*.28*(rot(-.45*sin(phase))*cell-shared*.32);
@@ -292,7 +295,32 @@ void main(){
  col+=palette(phase)*(.045*memory+.04*waveLight+.035*pm*rest+.085*chartEnergy+.035*resonance+.018*waveAmplitude)+landmarkLight;
  if(u_portal.w>.5){float pr=length((gl_FragCoord.xy*2.-u_res)/u_res.y-u_portal.xy);col+=palette(pr*8.+phase)*u_portal.z*exp(-abs(pr-.6)*12.)*.045;}
  // A quiet optical chamber assembles from the same field, with a clear center.
- if(u_exhibit>.001){vec2 screen=(gl_FragCoord.xy*2.-u_res)/u_res.y;float radial=length(screen*vec2(.78,1.));float a=atan(screen.y,screen.x);float boundary=radial-(.93+.055*cos(a*6.));float wall=exp(-abs(boundary)*17.);float ribs=exp(-abs(boundary-.12)*13.)*ridge(a*6.+phase,8.);float quiet=1.-smoothstep(.38,1.25,radial);col*=1.-u_exhibit*quiet*.78;col+=u_exhibit*u_exhibitTint*(wall*.14+ribs*.12);}
+ if(u_exhibit>.001){
+  vec2 screen=(gl_FragCoord.xy*2.-u_res)/u_res.y;
+  float radial=length(screen*vec2(.78,1.)),a=atan(screen.y,screen.x),sides=max(3.,u_exhibitStyle.x);
+  float boundary=radial-(.93+u_exhibitStyle.y*cos(a*sides));
+  float wall=exp(-abs(boundary)*17.),ribs=exp(-abs(boundary-.12)*13.)*ridge(a*sides+phase,8.);
+  float quiet=1.-smoothstep(.38,1.25,radial);col*=1.-u_exhibit*quiet*.52;
+  col+=u_exhibit*u_exhibitTint*(wall*.16+ribs*.12);
+  for(int j=0;j<3;j++){
+   vec4 anchor=u_exhibitAnchors[j];if(min(anchor.z,anchor.w)<.001)continue;
+   vec2 p=(screen-anchor.xy)/max(anchor.zw,vec2(.03));
+   float arrive=smoothstep(.12,.88,u_exhibit),form=smoothstep(.32,.95,u_exhibit);
+   // A coherent plinth grows upward from a luminous elliptical floor intersection.
+   vec2 base=vec2(p.x,(p.y+.77)*4.);
+   float e=length(base*vec2(1.08,1.)),ring=exp(-abs(e-.82)*19.);
+   float side=exp(-abs(abs(p.x)-(.67-.09*(p.y+.75)))*28.)*smoothstep(-1.,-.86,p.y)*(1.-smoothstep(-.57,-.45,p.y));
+   float plate=exp(-abs(p.y+.57)*30.)*(1.-smoothstep(.66,.78,abs(p.x)));
+   float facet=exp(-abs(p.y+.66+.12*abs(p.x))*27.)*(1.-smoothstep(.66,.78,abs(p.x)));
+   float chamber=exp(-dot(p,p)*.66);
+   // Reserve quiet negative space for future genuine catalog media.
+   col*=1.-arrive*chamber*.65;
+   vec3 light=u_exhibitTint*(ring*.40*arrive+(side+plate)*.27*form+facet*.21*form*u_exhibitStyle.z);
+   float lift=exp(-abs(p.y+.77)*5.)*exp(-p.x*p.x*2.5);
+   float arcs=exp(-abs(length(vec2(p.x,p.y+.05))-.86)*16.)*ridge(atan(p.y+.05,p.x)*sides+float(j)*.7,8.);
+   col+=light+u_exhibitTint*(lift*.065*arrive+arcs*.10*arrive*u_exhibitStyle.w);
+  }
+ }
  float vig=1.-.38*smoothstep(.7,2.,length(uv));vec3 radiance=max(vec3(0.),col*vig*1.45);frag=vec4(u_hdr>.5?radiance:1.-exp(-radiance),1.);
 }
 `;
