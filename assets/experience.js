@@ -1,4 +1,4 @@
-import {buildField,contours,tangent,fieldMix} from './infinite-fold.js';
+import {buildField,contours,tangent,fieldMix,journeyPhase} from './infinite-fold.js';
 import {foldOffset,passageState,geometry,chamberLock,arrivalPhase,opticalField,glassFragments,fragmentPose} from './dimensional.js';
 // Single presentation controller: organic currents, depth choreography, optional media.
 export const clamp=x=>Math.max(0,Math.min(1,x));
@@ -58,7 +58,7 @@ export function mountExperience(root=document){
  function applyPose(el,p){for(const [key,value] of Object.entries(p)){const unit=['x','y','z'].includes(key)?'px':['rx','ry','rz'].includes(key)?'deg':'';el.style.setProperty('--plane-'+key,value.toFixed(3)+unit)}}
  function update(){scrollFrame=0;const viewport=innerHeight,rects=scenes.map(el=>({el,...rect(el)}));const next=activeScene(rects,viewport*.43,viewport)?.el||null;scroll=clamp(scrollY/Math.max(1,document.documentElement.scrollHeight-viewport));document.body.style.setProperty('--page-progress',scroll);
  // Scroll determines the equation, but product focus locks its visual intensity.
- mathPhase=scroll;refreshMath(mathPhase);
+ mathPhase=journeyPhase(passages.map(({el})=>rect(el)),viewport*.43);if(!paused&&!media.matches)refreshMath(mathPhase);
  if(next!==active){active=next;const accent=next?.dataset.accent||'#315e78';target=hexColor(accent);document.body.style.setProperty('--accent',accent);for(const link of links){if(next&&link.hash==='#'+next.id)link.setAttribute('aria-current','location');else link.removeAttribute('aria-current')}const i=links.findIndex(a=>a.hash==='#'+next?.id),label=root.querySelector('#chapter-index');if(label&&i>=0)label.textContent=String(i+1).padStart(2,'0')+' / '+String(links.length).padStart(2,'0')}
  if(paused||media.matches)return;
  const compact=innerWidth<850;
