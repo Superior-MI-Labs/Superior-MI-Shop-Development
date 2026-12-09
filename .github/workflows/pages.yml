@@ -57,6 +57,7 @@ jobs:
           timeout 75 "$CHROME" --headless --no-sandbox --disable-dev-shm-usage --use-angle=swiftshader --enable-unsafe-swiftshader --force-prefers-reduced-motion --window-size=640,480 --virtual-time-budget=1500 --dump-dom "http://127.0.0.1:8765/shop/?collection=tabletop-gaming" > /tmp/shop-dom.html 2> /tmp/shop-chrome.log || { tail -60 /tmp/shop-chrome.log; exit 1; }
           grep -q 'data-rendered="true"' /tmp/shop-dom.html && grep -q 'data-shop-preview="ready"' /tmp/shop-dom.html && grep -q 'data-chamber="tabletop-gaming"' /tmp/shop-dom.html && grep -q 'The crystalline vault' /tmp/shop-dom.html && grep -q 'class="exhibit-stage"' /tmp/shop-dom.html && grep -q 'data-catalog-status="unavailable"' /tmp/shop-dom.html && grep -q 'data-display-count="3"' /tmp/shop-dom.html && grep -q 'data-destination=' /tmp/shop-dom.html || { tail -60 /tmp/shop-chrome.log; exit 1; }
           echo "Shared-engine storefront chamber entry passed"
+          timeout 120 node scripts/check-responsive-browser.mjs "$CHROME"
       - uses: actions/configure-pages@v5
       - run: |
           mkdir -p _site

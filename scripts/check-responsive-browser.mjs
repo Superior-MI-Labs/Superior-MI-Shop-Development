@@ -1,0 +1,37 @@
+// Chromium DevTools touch emulation; no external dependencies.
+import assert from 'node:assert/strict';
+import {spawn} from 'node:child_process';
+import {mkdtemp,readFile,rm} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+const chrome=process.argv[2],base='http://127.0.0.1:8765';
+const dir=await mkdtemp(join(tmpdir(),'substrate-responsive-'));
+const proc=spawn(chrome,['--headless','--no-sandbox','--disable-dev-shm-usage','--use-angle=swiftshader','--enable-unsafe-swiftshader','--remote-debugging-port=0','--user-data-dir='+dir,'about:blank'],{stdio:'ignore'});
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+let ws;
+try{
+ let port;for(let i=0;i<100;i++){try{port=(await readFile(join(dir,'DevToolsActivePort'),'utf8')).split('\n')[0];break}catch{await sleep(100)}}assert.ok(port,'Chrome DevTools port');
+ const targets=await (await fetch('http://127.0.0.1:'+port+'/json/list')).json(),tab=targets.find(t=>t.type==='page');assert.ok(tab);
+ ws=new WebSocket(tab.webSocketDebuggerUrl);await new Promise((resolve,reject)=>{ws.addEventListener('open',resolve,{once:true});ws.addEventListener('error',reject,{once:true})});
+ let id=0;const pending=new Map();ws.addEventListener('message',e=>{const r=JSON.parse(e.data);const p=pending.get(r.id);if(p){pending.delete(r.id);clearTimeout(p.timer);r.error?p.reject(Error(JSON.stringify(r.error))):p.resolve(r.result)}});
+ const call=(method,params={})=>new Promise((resolve,reject)=>{const n=++id,timer=setTimeout(()=>{pending.delete(n);reject(Error('Timeout '+method))},15000);pending.set(n,{resolve,reject,timer});ws.send(JSON.stringify({id:n,method,params}))});
+ const evaluate=async expression=>{const r=await call('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true});if(r.exceptionDetails)throw Error(r.exceptionDetails.text);return r.result.value};
+ async function wait(expression){for(let i=0;i<120;i++){try{if(await evaluate(expression))return}catch{}await sleep(100)}throw Error('Not ready: '+expression)}
+ async function viewport(width,height){await call('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:true});await call('Emulation.setTouchEmulationEnabled',{enabled:true,maxTouchPoints:2});await call('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]})}
+ async function open(path){await call('Page.navigate',{url:base+path});await wait("document.readyState==='complete'&&document.body?.dataset.rendered==='true'")}
+ await viewport(390,844);await open('/shop/?collection=tabletop-gaming');
+ await wait("document.body.dataset.chamber==='tabletop-gaming'");
+ const count="Array.from(document.querySelectorAll('.exhibit-stage')).filter(e=>e.getBoundingClientRect().width>0&&e.getBoundingClientRect().height>0).length";
+ assert.equal(await evaluate('document.body.dataset.shopLayout'),'portrait');assert.equal(await evaluate(count),1);
+ await evaluate("document.querySelector('#exhibit-next').click()");assert.equal(await evaluate("document.querySelectorAll('.exhibit-slot')[1].dataset.pageVisible"),'true');
+ await viewport(820,360);await wait("document.body.dataset.shopLayout==='compact-landscape'");assert.equal(await evaluate(count),1);
+ await viewport(768,1024);await wait("document.body.dataset.shopLayout==='tablet'");await evaluate("document.querySelector('#exhibit-prev').click()");assert.equal(await evaluate(count),2);
+ await viewport(390,844);await open('/art/?movement=6');
+ const touch=(type,touchPoints)=>call('Input.dispatchTouchEvent',{type,touchPoints});
+ await touch('touchStart',[{x:140,y:270,id:1}]);await touch('touchMove',[{x:210,y:270,id:1}]);await touch('touchEnd',[]);
+ await wait("document.body.dataset.explore==='true'");
+ await touch('touchStart',[{x:130,y:280,id:1}]);await touch('touchStart',[{x:130,y:280,id:1},{x:230,y:280,id:2}]);await touch('touchMove',[{x:90,y:280,id:1},{x:270,y:280,id:2}]);await touch('touchEnd',[]);
+ assert.ok(await evaluate("Number(document.querySelector('#local-depth').value)>0"),'pinch magnifies');
+ await evaluate("document.querySelector('#touch-return').click()");await wait("document.body.dataset.explore==='false'");
+ console.log('Portrait, compact landscape, tablet, touch orbit, pinch and return passed');
+}finally{ws?.close();proc.kill();await sleep(300);await rm(dir,{recursive:true,force:true,maxRetries:5,retryDelay:100}).catch(()=>{})}

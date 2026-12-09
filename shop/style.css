@@ -123,3 +123,9 @@ body[data-shop-layout=compact-landscape] #exhibit-pager button{min-height:36px}
  #shop-navigation .shop-actions a,#shop-navigation .shop-actions button{min-height:38px}
 }
 body[data-native-store=true]:not([data-native-enhanced=true]) #touch-navigation{display:none}
+
+body[data-shop-layout=portrait] #chamber{top:158px;justify-content:safe center;pointer-events:auto;touch-action:pan-y}
+body[data-shop-layout=portrait] #chamber>*{flex-shrink:0}
+body[data-shop-layout=compact-landscape] #chamber{pointer-events:auto;touch-action:pan-y;grid-template-rows:auto auto}
+body[data-shop-layout=compact-landscape] #chamber[data-display-count="0"]{grid-template-columns:minmax(0,500px);grid-template-rows:auto;justify-content:center}
+body[data-shop-layout=compact-landscape] #chamber[data-display-count="0"] .chamber-heading{grid-row:1}
