@@ -33,3 +33,9 @@ body[data-direct-explore=true] #art{cursor:grab}#art.convergence{cursor:crosshai
  #touch-navigation:has(#touch-return:not([hidden])){bottom:84px}
  #hud .caption{display:none}
 }
+
+/* Touch travel uses a virtual score position rather than a tall scroll document.
+   This prevents browser toolbar collapse from feeding back into journey position. */
+html:has(body[data-virtual-journey=true]),body[data-virtual-journey=true]{width:100%;height:100%;overflow:hidden;overscroll-behavior:none}
+body[data-virtual-journey=true] #scroll-space{height:0}
+body[data-ui-hidden=true] #touch-navigation{display:none!important}

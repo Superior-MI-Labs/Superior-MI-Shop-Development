@@ -57,3 +57,5 @@ The host selects a presentation capacity from viewport dimensions and pages the 
 Adaptive quality now recovers after sustained good frame cadence; lower automatic tiers reduce depth integration samples without altering the field vocabulary. Exhibition material assembly follows the shared arrival envelope. Product-specific physical geometry remains out of scope until catalog examples exist.
 
 Immersive inspection retains the native dialog's accessibility while measuring its product stage into the existing renderer presentation contract. Stable product identity alters procedural optical surroundings only; actual product images and commerce data remain Shopify-owned. No generated product geometry. A transient browser fixture tests the populated catalog path without publishing merchandise.
+
+Phone UI refinement: compact host reserves top navigation and bottom transport space; collection/utility links collapse into one Browse menu, and the middle exhibition scrolls independently. Touch navigation uses virtual journey progress rather than document scroll. No desktop or catalog fork. Real phone feedback drives final tuning.

@@ -23,8 +23,14 @@ try{
  await wait("document.body.dataset.chamber==='tabletop-gaming'");
  const count="Array.from(document.querySelectorAll('.exhibit-stage')).filter(e=>e.getBoundingClientRect().width>0&&e.getBoundingClientRect().height>0).length";
  assert.equal(await evaluate('document.body.dataset.shopLayout'),'portrait');assert.equal(await evaluate(count),1);
+ const separated="(()=>{const a=document.querySelector('#shop-compact-bar').getBoundingClientRect(),b=document.querySelector('#chamber').getBoundingClientRect(),c=document.querySelector('#hud .deck').getBoundingClientRect();return a.bottom<=b.top+1&&b.bottom<=c.top+1})()";
+ assert.ok(await evaluate(separated),'portrait header, exhibition and transport do not overlap');
+ assert.ok(await evaluate("document.documentElement.scrollHeight<=innerHeight+1"),'touch viewport is not a tall document');
+ await evaluate("document.querySelector('#shop-menu-toggle').click()");assert.equal(await evaluate("document.body.dataset.shopMenu"),'true');assert.ok(await evaluate("document.querySelector('#collection-rail').getBoundingClientRect().height>0"));
+ await evaluate("document.querySelector('#shop-menu-toggle').click()");assert.equal(await evaluate("document.body.dataset.shopMenu"),'false');
  await evaluate("document.querySelector('#exhibit-next').click()");assert.equal(await evaluate("document.querySelectorAll('.exhibit-slot')[1].dataset.pageVisible"),'true');
- await viewport(820,360);await wait("document.body.dataset.shopLayout==='compact-landscape'");assert.equal(await evaluate(count),1);
+ await viewport(820,360);await wait("document.body.dataset.shopLayout==='compact-landscape'");assert.equal(await evaluate(count),1);assert.ok(await evaluate(separated),'landscape zones do not overlap');
+ await viewport(740,270);await wait("innerHeight===270&&document.body.dataset.shopLayout==='compact-landscape'");assert.ok(await evaluate(separated),'short browser landscape zones do not overlap');assert.ok(await evaluate("document.body.dataset.chamber==='tabletop-gaming'"),'rotation preserves chamber');
  await viewport(768,1024);await wait("document.body.dataset.shopLayout==='tablet'");await evaluate("document.querySelector('#exhibit-prev').click()");assert.equal(await evaluate(count),2);
  await viewport(390,844);await open('/art/?movement=6');
  const touch=(type,touchPoints)=>call('Input.dispatchTouchEvent',{type,touchPoints});
