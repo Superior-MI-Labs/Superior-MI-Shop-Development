@@ -55,3 +55,10 @@ export function surfaceFocus(rects,index,width,height){
  if(!Number.isInteger(index)||index<0||index>=DISPLAY_CAP)return [0,0,0,0];
  const r=surfaceAnchors(rects,width,height);return Array.from(r.slice(index*4,index*4+4));
 }
+
+// Stable optical identity, not a claim about a product's physical material.
+export function inspectionProfile(id,style,tint){
+ let h=2166136261;for(const c of String(id)){h^=c.charCodeAt(0);h=Math.imul(h,16777619)}
+ const seed=(h>>>0)/4294967295,angle=seed*Math.PI*2;
+ return {style:[Math.max(3,Math.min(10,style[0]+Math.round(seed*4)-2)),style[1],style[2],style[3]],tint:tint.map((v,i)=>Math.max(0,Math.min(1,v*(.85+.15*Math.cos(angle+i*2.094))+.08))),seed};
+}

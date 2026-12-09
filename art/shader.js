@@ -21,6 +21,7 @@ uniform vec4 u_couplings,u_resonance,u_harmonic,u_morph,u_spatial;
 uniform float u_ecology;
 uniform float u_exhibit;
 uniform int u_sampleCount;
+uniform vec2 u_inspection;
 uniform vec3 u_exhibitTint;
 uniform vec4 u_exhibitStyle,u_exhibitAnchors[3],u_exhibitFocus;
 uniform float u_lattice,u_phase,u_time,u_bend,u_zoom,u_dimension,u_julia,u_roll,u_force;
@@ -171,7 +172,7 @@ void main(){
  // A host may request a calm exhibition envelope; neutral for standalone art.
  shared=mix(shared,uv,u_exhibit*.38);
  // Convergence around the host's actual exhibition rectangles, in the same screen chart.
- if(u_exhibit>.001){vec2 screen=(gl_FragCoord.xy*2.-u_res)/u_res.y;for(int j=0;j<3;j++){vec4 anchor=u_exhibitAnchors[j];if(min(anchor.z,anchor.w)<.001)continue;vec2 delta=screen-anchor.xy;vec2 normalized=delta/max(anchor.zw,vec2(.03));float pull=exp(-dot(normalized,normalized)*.42)*u_exhibit;shared+=delta*pull*.17;}}
+ if(u_exhibit>.001){vec2 screen=(gl_FragCoord.xy*2.-u_res)/u_res.y;for(int j=0;j<3;j++){vec4 anchor=u_exhibitAnchors[j];if(min(anchor.z,anchor.w)<.001)continue;vec2 delta=screen-anchor.xy;vec2 normalized=delta/max(anchor.zw,vec2(.03));float pull=exp(-dot(normalized,normalized)*.42)*u_exhibit;shared+=delta*pull*.17; if(u_inspection.x>.001){float r2=dot(normalized,normalized);vec2 curl=vec2(-delta.y,delta.x);shared+=(curl*.32-delta*.21)*exp(-r2*.34)*u_inspection.x;}}}
  // Mirror cells bend into complex-plane petals, then unwind into the Julia field.
  vec2 folded=rot(.45*sin(phase))*shared;vec2 cell=abs(mod(folded+1.1,2.2)-1.1);
  shared+=mirrorBridge*.28*(rot(-.45*sin(phase))*cell-shared*.32);
@@ -331,6 +332,13 @@ void main(){
    float seam=exp(-abs(height-arrive)*19.)*exp(-pow((abs(p.x)-.83)*5.,2.));
    vec2 crystal=rot((1.-form)*.42)*vec2(p.x,p.y+.08);float cells=abs(fract(crystal.x*3.+crystal.y*1.5)-.5)+abs(fract(crystal.y*3.)-.5);
    float facets=exp(-cells*12.)*exp(-abs(length(p)-1.05)*7.)*front;
+   // A product's stable presentation identity changes only its surrounding aperture.
+   // The true product image is rendered by the host, not synthesized by the shader.
+   float inspection=u_inspection.x*arrive;float theta=atan(p.y,p.x),rad=length(p*vec2(1.,.9));float seed=u_inspection.y*6.2831853;
+   float orbitRadius=1.12+.10*cos(theta*sides+seed);float halo=exp(-abs(rad-orbitRadius)*18.);
+   float petal=exp(-abs(rad-1.22-.12*sin(theta*(sides+2.)-t*.18+seed))*15.);
+   float strands=ridge(theta*sides+log(max(rad,.06))*5.+seed-t*.24,12.)*exp(-abs(rad-1.30)*5.);
+   col+=inspection*(u_exhibitTint*(halo*.23+petal*.095)+spectral(theta+seed)*strands*.11);
    col+=light*(1.+focus*.55)+u_exhibitTint*(lift*.065*arrive+arcs*.10*arrive*u_exhibitStyle.w+focus*arrive*(iris*.16+fiber*exp(-abs(length(p)-1.1)*8.)*.09)+arrive*(seam*.12+facets*.09*(.4+.6*focus)));
   }
  }

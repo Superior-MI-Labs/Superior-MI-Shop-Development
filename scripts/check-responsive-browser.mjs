@@ -1,14 +1,14 @@
 // Chromium DevTools touch emulation; no external dependencies.
 import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
-import {mkdtemp,readFile,rm} from 'node:fs/promises';
+import {mkdtemp,readFile,rm,writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 const chrome=process.argv[2],base='http://127.0.0.1:8765';
 const dir=await mkdtemp(join(tmpdir(),'substrate-responsive-'));
 const proc=spawn(chrome,['--headless','--no-sandbox','--disable-dev-shm-usage','--use-angle=swiftshader','--enable-unsafe-swiftshader','--remote-debugging-port=0','--user-data-dir='+dir,'about:blank'],{stdio:'ignore'});
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
-let ws;
+let ws;const fixture=new URL('../shop/.inspection-qualification.html',import.meta.url);
 try{
  let port;for(let i=0;i<100;i++){try{port=(await readFile(join(dir,'DevToolsActivePort'),'utf8')).split('\n')[0];break}catch{await sleep(100)}}assert.ok(port,'Chrome DevTools port');
  const targets=await (await fetch('http://127.0.0.1:'+port+'/json/list')).json(),tab=targets.find(t=>t.type==='page');assert.ok(tab);
@@ -34,4 +34,20 @@ try{
  assert.ok(await evaluate("Number(document.querySelector('#local-depth').value)>0"),'pinch magnifies');
  await evaluate("document.querySelector('#touch-return').click()");await wait("document.body.dataset.explore==='false'");
  console.log('Portrait, compact landscape, tablet, touch orbit, pinch and return passed');
-}finally{ws?.close();proc.kill();await sleep(300);await rm(dir,{recursive:true,force:true,maxRetries:5,retryDelay:100}).catch(()=>{})}
+ // Fixture exists only for this browser test and is removed before deployment.
+ const markup=await readFile(new URL('../shop/index.html',import.meta.url),'utf8');
+ await writeFile(fixture,markup.replace('</body>','<div id="substrate-catalog" hidden><div data-catalog-collection="tabletop-gaming" data-catalog-state="ready"><span data-product-id="qualification-only" data-product-title="Qualification item" data-product-url="/products/qualification-only" data-product-available="true" data-product-price="$12.00"></span></div></div></body>'));
+ await open('/shop/.inspection-qualification.html?collection=tabletop-gaming');
+ await wait("document.body.dataset.chamber==='tabletop-gaming'&&document.querySelector('#chamber').dataset.catalogStatus==='ready'");
+ await evaluate("document.querySelector('.exhibit-inspect').click()");
+ await wait("document.querySelector('#product-inspector').open&&document.body.dataset.inspecting==='true'");
+ assert.equal(await evaluate("document.querySelector('#inspect-title').textContent"),'Qualification item');
+ assert.equal(await evaluate("document.querySelector('#inspect-link').getAttribute('href')"),'https://eduvhf-zd.myshopify.com/products/qualification-only');
+ assert.ok(await evaluate("document.querySelector('#inspection-stage').getBoundingClientRect().height>100"));
+ await viewport(820,360);await wait("document.body.dataset.shopLayout==='compact-landscape'");
+ assert.ok(await evaluate("document.querySelector('#product-inspector').open"));
+ await evaluate("document.querySelector('#product-inspector').close()");
+ await wait("document.body.dataset.inspecting==='false'");
+ assert.ok(await evaluate("document.querySelector('#product-inspector').open===false"));
+ console.log('Catalog fixture inspection, landscape adaptation and return passed');
+}finally{await rm(fixture,{force:true});ws?.close();proc.kill();await sleep(300);await rm(dir,{recursive:true,force:true,maxRetries:5,retryDelay:100}).catch(()=>{})}
