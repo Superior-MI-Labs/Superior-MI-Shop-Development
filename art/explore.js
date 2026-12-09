@@ -106,3 +106,25 @@ export function driftPose(p,t){t=finite(t);return {...p,x:bound(p.x+Math.sin(t*.
 export function updateExplore(s,dt,immediate=false,driftTime=null){const k=immediate?1:1-Math.exp(-bound(finite(dt),0,.1)*7),goal=driftTime===null?s.goal:driftPose(s.goal,driftTime);for(const name of Object.keys(s.pose)){s.pose[name]+=(goal[name]-s.pose[name])*k;if(Math.abs(s.pose[name]-goal[name])<1e-5)s.pose[name]=goal[name]}return s.pose}
 export function uniforms(s){const p=s.pose;return {view:[p.x,p.y,p.depth,p.travel],rotation:[p.yaw,p.pitch,p.twist,p.detail]}}
 export function canDive(s){return s.active&&s.stack.length<MAX_NESTING&&s.goal.depth<MAX_DEPTH-.25}
+
+// An authored traversal is a finite simple path in the same graph. The route cursor
+// is separate from the user's nested exploration stack, so it cannot exhaust it.
+export function validateTraversal(start,domains){
+ if(!Number.isInteger(start)||!connections[start]||!Array.isArray(domains)||!domains.length||domains.length>=connections.length)return false;
+ const seen=new Set([start]);let from=start;
+ for(const to of domains){if(!Number.isInteger(to)||seen.has(to)||!connections[from]?.some(([j])=>j===to))return false;seen.add(to);from=to}
+ return true;
+}
+export function createTraversal(start,domains){
+ return validateTraversal(start,domains)?{domains:[...domains],cursor:0,hold:0}:null;
+}
+export function traverseNext(local,route){
+ if(!local.active||route.cursor>=route.domains.length)return false;
+ const to=route.domains[route.cursor],choice=availableConnections(local).findIndex(([j])=>j===to);
+ if(choice<0)return false;
+ // Use the same portal entry as a hand-selected connection. The route has its
+ // own cursor and explicit return-to-origin control; it is not a nested dive.
+ local.stack.length=0;
+ if(!followConnection(local,choice,[0,0]))return false;
+ local.stack.length=0;route.cursor++;route.hold=0;return true;
+}

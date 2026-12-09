@@ -47,3 +47,6 @@ Verified 2026-12-08 via Shopify Admin: all six configured handles exist, all hav
 
 ## Connected exhibitions
 Nearby collection destinations are calculated from existing mathematical graph edges, not a duplicate collection graph. Links target stable chamber anchors and preserve explicit navigation history; intermediate mathematical paths are descriptive rather than traversed automatically. Validated catalog counts adapt the display geometry, and actual surface focus flows through the generic engine presentation interface. All commerce behavior remains in the optional host.
+
+## Continuous traversal implementation
+Connected chamber links now call the generic engine traversal method with validated domain indices from the existing graph. The existing local field transition machinery renders each hop; no duplicate score or commerce graph. Direct navigation, reduced-motion immediate arrival, cancellation and skip are supported. The destination chamber fades into its final settled state after the final fold. History records completed traversal destinations, not intermediate steps. Interactive visual testing remains separate from mathematical route unit tests.

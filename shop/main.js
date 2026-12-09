@@ -1,4 +1,5 @@
 import {mountSubstrate} from '../art/engine.js';
+import {acts} from '../art/score.js';
 import {chamberAt,byHandle,displayPresentation,shopOrigin,connectedChambers,surfaceFocus} from './chambers.js';
 import {readCatalog,collectionState} from './catalog.js';
 import {mountExhibition} from './exhibition.js';
@@ -6,20 +7,21 @@ const panel=document.querySelector('#chamber'),title=document.querySelector('#ch
 const stages=[...panel.querySelectorAll('.exhibit-stage')],controls=document.querySelector('#shop-controls');
 const nativeHost=document.body.dataset.nativeStore==='true',catalogOrigin=nativeHost?location.origin:shopOrigin;
 const catalog=readCatalog(document.querySelector('#substrate-catalog'),catalogOrigin),exhibition=mountExhibition(panel,document.querySelector('#product-inspector'));
-const paths=panel.querySelector('#chamber-paths');let active=null,engine=null,visible=false,rects=[],layoutDirty=true,hoverSlot=-1,focusSlot=-1;
+const paths=panel.querySelector('#chamber-paths'),travelHUD=document.querySelector('#collection-traversal'),travelLabel=document.querySelector('#traversal-label'),travelStep=document.querySelector('#traversal-step');let active=null,engine=null,visible=false,rects=[],layoutDirty=true,hoverSlot=-1,focusSlot=-1,pendingDestination=null;
 function updatePaths(handle){paths.replaceChildren();for(const {chamber,path} of connectedChambers(handle)){const a=document.createElement('a');a.dataset.destination=chamber.handle;a.href=rail.querySelector('[data-collection="'+chamber.handle+'"]')?.href??chamber.url;a.textContent=chamber.name;a.title=path.map(p=>p.label).join(' → ');const span=document.createElement('span');span.textContent=path.length===1?'Direct connection':'Via '+path.length+' field folds';a.append(span);paths.append(a)}paths.hidden=!paths.children.length}
-function navigateCollection(c){if(!c||!engine)return;exhibition.close();const url=new URL(location.href);url.searchParams.set('collection',c.handle);if(url.href!==location.href)history.pushState(null,'',url);engine.navigate(c.progress)}
+function navigateCollection(c,path=null){if(!c||!engine)return;exhibition.close();const url=new URL(location.href);url.searchParams.set('collection',c.handle);if(path&&engine.traverse(path.map(p=>p.domain))){if(engine.getState().traversal){pendingDestination=c.handle;return}}pendingDestination=null;if(url.href!==location.href)history.pushState({collection:c.handle},'',url);engine.navigate(c.progress)}
 function render(state){
- const result=chamberAt(state.progress,state.exploring),c=result?.chamber??null,next=!!c&&result.settle>.12;
+ const trip=state.traversal;travelHUD.hidden=!trip;if(trip){travelLabel.textContent=acts[trip.domain][0];travelStep.textContent='FIELD FOLD '+trip.step+' / '+trip.total;document.body.dataset.traversal='active'}else{document.body.dataset.traversal='idle';if(pendingDestination){const dest=byHandle(pendingDestination);if(dest&&!state.exploring&&Math.abs(state.progress-dest.progress)<.002){const url=new URL(location.href);url.searchParams.set('collection',dest.handle);if(url.href!==location.href)history.pushState({collection:dest.handle},'',url)}pendingDestination=null}}
+ const result=chamberAt(state.progress,state.exploring),c=result?.chamber??null,arrivalFactor=Number.isFinite(state.arrival)?state.arrival:1,next=!!c&&result.settle*arrivalFactor>.12;
  if((c?.handle??null)!==active){active=c?.handle??null;hoverSlot=focusSlot=-1;exhibition.render(collectionState(catalog,active));updatePaths(active);title.textContent=c?.title??'';desc.textContent=c?.description??'';if(c){link.href=rail.querySelector('[data-collection="'+c.handle+'"]')?.href??c.url;link.textContent='Browse '+c.name;panel.style.setProperty('--chamber-accent','rgb('+c.tint.map(v=>Math.round(v*255)).join(' ')+')')}for(const a of rail.querySelectorAll('[data-collection]')){if(a.dataset.collection===active)a.setAttribute('aria-current','location');else a.removeAttribute('aria-current')}layoutDirty=true}
  if(next!==visible){visible=next;panel.hidden=!next;if(!next)exhibition.close();layoutDirty=true}
- const arrival=result?.settle??0;panel.style.setProperty('--arrival',String(arrival));
+ const arrival=(result?.settle??0)*arrivalFactor;panel.style.setProperty('--arrival',String(arrival));
  // At a partially formed destination, links must not be invisible focus targets.
  panel.inert=arrival<.38;if(panel.inert)exhibition.close();
  document.body.dataset.chamber=arrival>.38&&next?active:'';
  fallback.hidden=state.renderer!=='static';document.body.dataset.nativeEnhanced=String(nativeHost&&state.renderer==='webgl2');
  if(layoutDirty){rects=next?stages.map(el=>el.getBoundingClientRect()):[];layoutDirty=false}
- const appearance=displayPresentation(state,rects,innerWidth,innerHeight);const selected=focusSlot>=0?focusSlot:hoverSlot;return {...appearance,focus:surfaceFocus(rects,selected,innerWidth,innerHeight)};
+ const appearance=displayPresentation(state,rects,innerWidth,innerHeight);const selected=focusSlot>=0?focusSlot:hoverSlot;return {...appearance,settle:appearance.settle*arrivalFactor,focus:surfaceFocus(rects,selected,innerWidth,innerHeight)};
 }
 window.addEventListener('resize',()=>{layoutDirty=true});
 stages.forEach((stage,i)=>{stage.addEventListener('pointerenter',()=>{hoverSlot=i;engine?.invalidate()});stage.addEventListener('pointerleave',()=>{if(hoverSlot===i)hoverSlot=-1;engine?.invalidate()});stage.addEventListener('focusin',()=>{focusSlot=i;engine?.invalidate()});stage.addEventListener('focusout',()=>{if(focusSlot===i)focusSlot=-1;engine?.invalidate()})});
@@ -30,6 +32,8 @@ if(typeof ResizeObserver!=='undefined'){const observer=new ResizeObserver(()=>{l
 controls.addEventListener('click',()=>{const open=document.body.classList.toggle('shop-expanded');controls.setAttribute('aria-expanded',String(open));controls.textContent=open?'Hide art controls':'Art controls';layoutDirty=true});
 try{engine=mountSubstrate({present:render,onState:state=>{if(state.renderer==='static')render(state)}});document.body.dataset.shopPreview='ready';const requested=byHandle(new URLSearchParams(location.search).get('collection'));if(requested)engine.navigate(requested.progress);
  rail.addEventListener('click',e=>{const a=e.target.closest('[data-collection]');if(!a||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey||engine.getState().renderer==='static')return;const c=byHandle(a.dataset.collection);if(!c)return;e.preventDefault();navigateCollection(c)});
- paths.addEventListener('click',e=>{const a=e.target.closest('[data-destination]');if(!a||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey||engine.getState().renderer==='static')return;const c=byHandle(a.dataset.destination);if(c){e.preventDefault();navigateCollection(c)}});
- window.addEventListener('popstate',()=>{const c=byHandle(new URLSearchParams(location.search).get('collection'));engine.navigate(c?.progress??0)});
+ paths.addEventListener('click',e=>{const a=e.target.closest('[data-destination]');if(!a||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey||engine.getState().renderer==='static')return;const c=byHandle(a.dataset.destination);if(c){e.preventDefault();const edge=connectedChambers(active).find(e=>e.chamber.handle===c.handle);navigateCollection(c,edge?.path)}});
+ travelHUD.querySelector('#skip-traversal').addEventListener('click',()=>{engine.skipTraversal();engine.invalidate()});
+ travelHUD.querySelector('#cancel-traversal').addEventListener('click',()=>{const previous=chamberAt(engine.getState().progress,false)?.chamber;if(engine.cancelTraversal()){const url=new URL(location.href);if(previous)url.searchParams.set('collection',previous.handle);else url.searchParams.delete('collection');history.replaceState(null,'',url)}});
+ window.addEventListener('popstate',()=>{pendingDestination=null;const c=byHandle(new URLSearchParams(location.search).get('collection'));engine.navigate(c?.progress??0)});
 }catch(error){console.warn(error);fallback.hidden=false;document.body.dataset.shopPreview='fallback'}

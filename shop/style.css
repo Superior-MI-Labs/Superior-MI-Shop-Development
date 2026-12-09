@@ -70,3 +70,8 @@ body[data-native-enhanced=true] #native-catalog-fallback{display:none}
 #chamber-paths a:hover,#chamber-paths a:focus-visible{border-color:var(--chamber-accent);background:#153644}
 #chamber-paths span{color:#aac7d2;font-size:9px}
 @media(max-height:560px){#chamber-paths{margin-top:6px}#chamber-paths a{font-size:10px;padding:4px 6px}#chamber-paths span{display:none}}
+
+#collection-traversal{position:fixed;z-index:4;left:clamp(14px,4vw,48px);bottom:clamp(95px,16vh,160px);pointer-events:none;max-width:calc(100% - 28px);text-shadow:0 2px 16px #000;background:linear-gradient(90deg,#07131bdc,transparent);padding:14px 28px 14px 14px;border-left:1px solid #b7e7ef}
+#collection-traversal[hidden]{display:none}#traversal-step{font-size:10px;letter-spacing:.22em;color:#c1e2ea;margin:0}#traversal-label{font-size:clamp(20px,3vw,36px);font-weight:350;margin:8px 0 12px;letter-spacing:-.03em}#collection-traversal div{display:flex;gap:8px}#collection-traversal button{pointer-events:auto}
+body[data-native-store=true]:not([data-native-enhanced=true]) #collection-traversal{display:none}
+@media(max-height:450px){#collection-traversal{bottom:76px;padding:8px 12px}#traversal-label{font-size:18px;margin:5px 0}#collection-traversal button{min-height:28px;padding:4px 8px}}
