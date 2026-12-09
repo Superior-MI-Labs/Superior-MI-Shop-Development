@@ -33,7 +33,17 @@ try{
  const beforeSwipe=await evaluate("Number(document.querySelector('#vertical-seek').value)");const pt=await evaluate("(()=>{const r=document.querySelector('.chamber-heading').getBoundingClientRect();return {x:Math.round(r.left+r.width/2),y:Math.round(r.top+r.height/2)}})()");
  await call('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{...pt,id:1}]});await call('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:pt.x,y:pt.y-100,id:1}]});await call('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await wait("Number(document.querySelector('#vertical-seek').value)>"+beforeSwipe);
  await evaluate("document.querySelector('.journey-dot[data-destination=tabletop-gaming]').click()");await wait("document.body.dataset.chamber==='tabletop-gaming'");
- await evaluate("document.querySelector('#exhibit-next').click()");assert.equal(await evaluate("document.querySelectorAll('.exhibit-slot')[1].dataset.pageVisible"),'true');
+ await sleep(480);
+ const galleryPt=await evaluate("(()=>{const r=document.querySelector('.exhibit-surfaces').getBoundingClientRect();return {x:Math.round(r.left+r.width*.76),y:Math.round(r.top+r.height*.4),width:r.width}})()");
+ const half=Math.round(galleryPt.width*.58);
+ await call('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:galleryPt.x,y:galleryPt.y,id:1}]});
+ await call('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:galleryPt.x-half,y:galleryPt.y,id:1}]});
+ await wait("Number(document.querySelector('.exhibit-surfaces').dataset.position)>.15&&Number(document.querySelector('.exhibit-surfaces').dataset.position)<1");
+ assert.ok(await evaluate("document.querySelectorAll('.exhibit-slot[data-slide-visible=true]').length===2"),'both surfaces appear during drag');
+ await call('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+ await wait("document.querySelectorAll('.exhibit-slot')[1].dataset.pageVisible==='true'&&document.querySelector('.exhibit-surfaces').dataset.sliding==='false'");
+ assert.equal(await evaluate("Number(document.querySelector('.exhibit-surfaces').dataset.position)"),1);
+
  await viewport(820,360);await wait("document.body.dataset.shopLayout==='compact-landscape'");assert.equal(await evaluate(count),1);assert.ok(await evaluate(separated),'landscape zones do not overlap');
  await viewport(740,270);await wait("innerHeight===270&&document.body.dataset.shopLayout==='compact-landscape'");assert.ok(await evaluate(separated),'short browser landscape zones do not overlap');assert.ok(await evaluate("document.body.dataset.chamber==='tabletop-gaming'"),'rotation preserves chamber');
  await viewport(768,1024);await wait("document.body.dataset.shopLayout==='tablet'");await evaluate("document.querySelector('#exhibit-prev').click()");assert.equal(await evaluate(count),2);

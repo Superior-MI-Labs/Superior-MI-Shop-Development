@@ -249,3 +249,12 @@ body[data-shop-compact=true] #collection-traversal,body[data-shop-compact=true] 
 body[data-shop-compact=true].shop-expanded #journey-rail,body[data-ui-hidden=true] #journey-rail,body[data-inspecting=true] #journey-rail,body[data-shop-menu=true] #journey-rail{visibility:hidden}
 body[data-native-store=true]:not([data-native-enhanced=true]) #journey-rail{display:none}
 @media(max-height:340px){body[data-shop-compact=true] #chamber .chamber-heading{padding:5px 8px}body[data-shop-compact=true] #chamber .chamber-foot{display:none}body[data-shop-compact=true] #chamber p{margin:3px 0}#journey-mini{flex-direction:row;gap:2px}#journey-mini button{width:25px;height:30px;min-height:30px;font-size:12px}.journey-dot{height:20px}}
+
+/* A continuous single-object gallery. Only the neighboring real slots enter
+   the clipped viewport; no clones, duplicated products or independent shader. */
+#chamber[data-capacity="1"] .exhibit-surfaces.continuous-gallery{display:grid;grid-template-columns:minmax(0,260px);grid-template-rows:auto;overflow:hidden;position:relative;isolation:isolate;touch-action:none;min-width:0}
+.continuous-gallery .exhibit-slot{grid-area:1/1;transform:translate3d(var(--slide-x,0px),0,0);min-width:0}
+.continuous-gallery .exhibit-slot[data-slide-visible=true]:not([hidden]){display:flex}
+.continuous-gallery .exhibit-slot[data-slide-visible=false]{display:none}
+.continuous-gallery[data-sliding=true] .exhibit-slot{will-change:transform}
+.continuous-gallery[data-sliding=true] .exhibit-slot button{pointer-events:none}
