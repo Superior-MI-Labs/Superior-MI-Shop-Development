@@ -50,3 +50,6 @@ Nearby collection destinations are calculated from existing mathematical graph e
 
 ## Continuous traversal implementation
 Connected chamber links now call the generic engine traversal method with validated domain indices from the existing graph. The existing local field transition machinery renders each hop; no duplicate score or commerce graph. Direct navigation, reduced-motion immediate arrival, cancellation and skip are supported. The destination chamber fades into its final settled state after the final fold. History records completed traversal destinations, not intermediate steps. Interactive visual testing remains separate from mathematical route unit tests.
+
+## Responsive implementation
+The host selects a presentation capacity from viewport dimensions and pages the existing featured products without changing catalog order or shader capacity. The artwork touch controller uses the same local camera API, not a parallel scene. Portrait and compact landscape preserve individual exhibition surfaces, tablets show two and wide displays three. Touch controls allow direct return and ascension. Native commerce links and the no-WebGL fallback remain intact. Actual phone/tablet GPU and touch-device testing remains required.

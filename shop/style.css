@@ -75,3 +75,51 @@ body[data-native-enhanced=true] #native-catalog-fallback{display:none}
 #collection-traversal[hidden]{display:none}#traversal-step{font-size:10px;letter-spacing:.22em;color:#c1e2ea;margin:0}#traversal-label{font-size:clamp(20px,3vw,36px);font-weight:350;margin:8px 0 12px;letter-spacing:-.03em}#collection-traversal div{display:flex;gap:8px}#collection-traversal button{pointer-events:auto}
 body[data-native-store=true]:not([data-native-enhanced=true]) #collection-traversal{display:none}
 @media(max-height:450px){#collection-traversal{bottom:76px;padding:8px 12px}#traversal-label{font-size:18px;margin:5px 0}#collection-traversal button{min-height:28px;padding:4px 8px}}
+
+/* One layout contract selects how many actual surfaces are shown. Hidden surfaces
+   have zero geometry in the existing DOM-to-field anchor pipeline. */
+.exhibit-slot[data-page-visible=false],#exhibit-pager[hidden]{display:none}
+#exhibit-pager{grid-column:2;display:flex;justify-content:center;align-items:center;gap:12px;pointer-events:auto}
+#exhibit-pager button{min-height:44px;padding:8px 12px}
+#exhibit-pager output{font:12px system-ui;color:#d8e8ef}
+#chamber[data-capacity="1"] .exhibit-surfaces{display:grid;grid-template-columns:minmax(0,260px);justify-content:center;touch-action:pan-y;pointer-events:auto}
+#chamber[data-capacity="2"] .exhibit-surfaces{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));touch-action:pan-y;pointer-events:auto}
+#chamber[data-display-count="0"] .exhibit-surfaces{display:none}
+body[data-shop-layout=portrait] #chamber{top:clamp(138px,20dvh,180px);bottom:96px;left:14px;right:14px;width:auto;transform:none;display:flex;flex-direction:column;justify-content:center;align-items:stretch;gap:8px;max-height:none;overflow:auto;overscroll-behavior:contain}
+body[data-shop-layout=portrait] #chamber[hidden]{display:none}
+body[data-shop-layout=portrait] .chamber-heading{order:2;padding:10px 12px}
+body[data-shop-layout=portrait] .exhibit-surfaces{order:0;flex-shrink:0}
+body[data-shop-layout=portrait] #exhibit-pager{order:1}
+body[data-shop-layout=portrait] .chamber-foot{order:3}
+body[data-shop-layout=portrait] .exhibit-stage{height:clamp(66px,24dvh,220px)}
+body[data-shop-layout=portrait] #chamber h2{font-size:clamp(24px,6vw,34px)}
+body[data-shop-layout=portrait] #shop-navigation{top:65px}
+body[data-shop-layout=portrait] #chamber-paths{margin-top:6px}
+body[data-shop-layout=tablet] #chamber{grid-template-columns:minmax(155px,.8fr) minmax(0,1.2fr);gap:14px}
+body[data-shop-layout=compact-landscape] #shop-navigation{top:5px;left:115px;right:8px}
+body[data-shop-layout=compact-landscape] #shop-navigation .preview-label{display:none}
+body[data-shop-layout=compact-landscape] #shop-navigation .shop-actions{margin-top:2px}
+body[data-shop-layout=compact-landscape] #chamber{top:104px;bottom:82px;left:12px;right:12px;width:auto;transform:none;grid-template-columns:minmax(140px,.8fr) minmax(0,1.2fr);grid-template-rows:minmax(0,1fr) auto;gap:4px 12px;align-items:center;overflow:auto}
+body[data-shop-layout=compact-landscape] .chamber-heading{grid-column:1;grid-row:1/3}
+body[data-shop-layout=compact-landscape] .exhibit-surfaces{grid-column:2;grid-row:1}
+body[data-shop-layout=compact-landscape] #exhibit-pager{grid-column:2;grid-row:2}
+body[data-shop-layout=compact-landscape] .exhibit-stage{height:clamp(48px,calc(100dvh - 225px),165px)}
+body[data-shop-layout=compact-landscape] #chamber .chamber-foot{display:none}
+body[data-shop-layout=compact-landscape] #chamber h2{font-size:clamp(18px,4vh,25px)}
+body[data-shop-layout=compact-landscape] #chamber p{font-size:11px}
+body[data-shop-layout=compact-landscape] #exhibit-pager button{min-height:36px}
+@media(pointer:coarse){
+ #collection-rail a,.shop-actions a,.shop-actions button,#collection-link,#chamber-paths a{min-height:44px;display:inline-flex;align-items:center}
+ #collection-rail{scrollbar-width:thin;touch-action:pan-x}
+ .shop-actions{flex-wrap:nowrap;overflow-x:auto;width:100%;touch-action:pan-x}
+ #chamber-paths a{flex-direction:column;justify-content:center}
+ body.shop-preview:not(.shop-expanded) .transport #full,body.shop-preview:not(.shop-expanded) .transport #explore-mode{display:none}
+ body.shop-preview #hud .deck{max-height:48dvh}
+ #product-inspector{max-height:90dvh}
+ #inspect-link,#product-inspector button{min-height:44px}
+}
+@media(pointer:coarse) and (max-height:500px){
+ body.shop-preview #hud .deck{max-height:42dvh}
+ #shop-navigation .shop-actions a,#shop-navigation .shop-actions button{min-height:38px}
+}
+body[data-native-store=true]:not([data-native-enhanced=true]) #touch-navigation{display:none}

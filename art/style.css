@@ -13,3 +13,23 @@
 
 /* Direct exploration leaves the control deck compact until explicitly opened. */
 body[data-direct-explore=true] #art{cursor:grab}#art.convergence{cursor:crosshair}body[data-direct-explore=true] #art.convergence{cursor:crosshair}
+
+#touch-navigation,.touch-gesture{display:none}
+@media(pointer:coarse){
+ #art{touch-action:none}
+ .desktop-gesture{display:none}.touch-gesture{display:inline}
+ #touch-navigation:has(#touch-return:not([hidden])){display:flex;position:fixed;z-index:6;left:12px;bottom:max(104px,calc(env(safe-area-inset-bottom) + 94px));gap:6px;pointer-events:none}
+ #touch-navigation button{pointer-events:auto;min-height:44px;background:#081822eb}
+ #hud{padding-top:max(12px,env(safe-area-inset-top));padding-bottom:max(12px,env(safe-area-inset-bottom))}
+ #hud .transport button,#hud select,#explore-panel button{min-height:44px}
+ #hud .deck{max-height:58dvh;overflow:auto;overscroll-behavior:contain}
+ #hud #movements button{min-width:44px;min-height:44px}
+ #hud .caption h2{font-size:clamp(22px,5vw,42px)}
+ #hud .scrub input{min-height:34px}
+ #discovery-hint{max-width:min(230px,calc(100vw - 20px))}
+}
+@media(pointer:coarse) and (max-height:500px){
+ #hud .deck{max-height:44dvh}
+ #touch-navigation:has(#touch-return:not([hidden])){bottom:84px}
+ #hud .caption{display:none}
+}
