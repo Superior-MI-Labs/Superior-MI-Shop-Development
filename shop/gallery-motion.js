@@ -16,7 +16,7 @@ export function releasePage(origin,position,velocity,count){
 export function settlePosition(from,to,elapsed,duration=.34){
  const t=clamp(elapsed/Math.max(.001,duration),0,1);
  // Cubic ease-out, exact endpoint; release cannot oscillate past its target.
- return to+(from-to)*(1-t)**3;
+ return t===0?from:t===1?to:to+(from-to)*(1-t)**3;
 }
 export function visibleSurface(index,position,count){
  return index>=0&&index<count&&Math.abs(index-position)<1.01;
