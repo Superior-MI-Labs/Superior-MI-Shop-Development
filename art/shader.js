@@ -20,6 +20,7 @@ uniform float u_chartPhase,u_chartActive,u_carrierVisible;
 uniform vec4 u_couplings,u_resonance,u_harmonic,u_morph,u_spatial;
 uniform float u_ecology;
 uniform float u_exhibit;
+uniform int u_sampleCount;
 uniform vec3 u_exhibitTint;
 uniform vec4 u_exhibitStyle,u_exhibitAnchors[3],u_exhibitFocus;
 uniform float u_lattice,u_phase,u_time,u_bend,u_zoom,u_dimension,u_julia,u_roll,u_force;
@@ -190,8 +191,10 @@ void main(){
  // A local ecosystem grows richer with depth while retaining negative space.
  float materialAmount=u_ecology*(.35+.65*detail);
  float transmittance=1.;vec2 rayShift=vec2(0.);
+ int sampleCount=clamp(u_sampleCount,10,16);float sampleWeight=16./float(sampleCount);
  for(int i=0;i<16;i++){
-  float z=.48+float(i)*.45;
+  if(i>=sampleCount)break;
+  float z=.48+float(i)*6.75/float(sampleCount-1);
   vec3 p=vec3(shared*z+u_camera.xy*.48+vec2(sin(depth+z*.7),cos(depth*.7+z*.5))*.32,z+u_camera.z*3.);
   p.xy+=rayShift*z;p.z+=u_localView.w;
   p.xz=rot(u_localRotation.x)*p.xz;p.yz=rot(u_localRotation.y)*p.yz;
@@ -226,14 +229,15 @@ void main(){
   float packet=pow(.5+.5*sin(p.z*4.1+r*2.6+a*2.-flow*4.),9.);
  packet=clamp(packet+memory*.18+pm*u_motion.y*.12+convergence*.32+resonance*.22+wave*.26,0.,1.);
   vec3 m=p;float edges=0.,planes=0.;
-  for(int j=0;j<3;j++){m=abs(mod(m+1.45,2.9)-1.45)-vec3(.72);m.xy=rot(.32+sin(phase)*.12)*m.xy;float e=min(min(length(m.xy),length(m.xz)),length(m.yz));edges+=exp(-e*22.)/float(j+1);planes+=exp(-min(abs(m.x),abs(m.y))*18.)*.17;}
-  vec3 h=mod(p+1.6,3.2)-1.6;float lattice=exp(-hyperEdge(h,sin(phase)*2.+p.z*.18)*13.);
+  if(u_weights.z>0.||u_morph.w>.001)for(int j=0;j<3;j++){m=abs(mod(m+1.45,2.9)-1.45)-vec3(.72);m.xy=rot(.32+sin(phase)*.12)*m.xy;float e=min(min(length(m.xy),length(m.xz)),length(m.yz));edges+=exp(-e*22.)/float(j+1);planes+=exp(-min(abs(m.x),abs(m.y))*18.)*.17;}
+  vec3 h=mod(p+1.6,3.2)-1.6;float lattice=0.;
+ if(u_lattice>0.||u_morph.w>.001||u_couplings.w>.001){lattice=exp(-hyperEdge(h,sin(phase)*2.+p.z*.18)*13.);
  // Fine recursive subcells emerge during movements 6–7, at a restrained strength.
  if(bridge+detail>.001){vec3 nested=mod(h*2.1+1.6,3.2)-1.6;lattice+=(bridge*.22+detail*.16)*exp(-hyperEdge(nested,sin(phase)*2.+p.z*.18+.7)*19.);}
   if(branchStrength>.001){vec3 micro=mod(h*4.3+1.6,3.2)-1.6;lattice+=branchStrength*.085*exp(-hyperEdge(micro,sin(phase)*2.+p.z*.18+1.3)*24.);}
  lattice*=1.+u_couplings.x*orbitBoundary*.65;
  // Adjacent octaves blend without changing the base lattice at a scale boundary.
- if(u_spatial.w>.001&&u_lattice>.015){float level=u_spatial.y,lo=floor(level),blendScale=smoothstep(0.,1.,fract(level));float frequency=exp2(lo);vec3 small=mod(p*frequency+1.6,3.2)-1.6;vec3 smaller=mod(p*min(8.,frequency*2.)+1.6,3.2)-1.6;float da=exp(-hyperEdge(small,phase+p.z*.15)*20.);float db=exp(-hyperEdge(smaller,phase+p.z*.15)*20.);lattice+=u_spatial.w*.24*mix(da,db,blendScale);}
+ if(u_spatial.w>.001&&u_lattice>.015){float level=u_spatial.y,lo=floor(level),blendScale=smoothstep(0.,1.,fract(level));float frequency=exp2(lo);vec3 small=mod(p*frequency+1.6,3.2)-1.6;vec3 smaller=mod(p*min(8.,frequency*2.)+1.6,3.2)-1.6;float da=exp(-hyperEdge(small,phase+p.z*.15)*20.);float db=exp(-hyperEdge(smaller,phase+p.z*.15)*20.);lattice+=u_spatial.w*.24*mix(da,db,blendScale);}}
  float signal=pow(.5+.5*sin((p.x+p.y+p.z)*5.-flow*5.),12.);
   float newDensity=0.;vec3 materialLight=vec3(0.);
  // Slow formation advances over a spatial interference field, revealing a crystalline front.
@@ -253,7 +257,7 @@ void main(){
    if(materialAmount>.001){vec3 normal=surfaceNormal;materialLight+=u_extraA.y*membrane*materialAmount*membraneOptics(normal,vec3(-shared,1.),phase+growth*2.)*(.18+.17*resonance+.14*abs(wave));}
    if(branchStrength>.001)newDensity+=u_extraA.y*membrane*branchStrength*.12*exp(-abs(gyroid(gp*3.1))*12.);
    if(u_morph.w>.001){float surfaceGrowth=membrane*(.18*growthFront+.28*u_morph.z*(.5+.5*sin(dot(gp,vec3(1.3,1.1,.7))-t*.13)));materialDensity+=u_extraA.y*surfaceGrowth;materialLight+=u_extraA.y*surfaceGrowth*membraneOptics(surfaceNormal,vec3(-shared,1.),phase+gy*3.);}
-   if(u_spatial.w>.001)rayShift+=bendRay(surfaceNormal,shared+rayShift,membrane*u_extraA.y*u_spatial.w*.024);
+   if(u_spatial.w>.001)rayShift+=bendRay(surfaceNormal,shared+rayShift,membrane*u_extraA.y*u_spatial.w*.024*sampleWeight);
   }
   if(u_extraA.z>.001){vec3 hpoint=p*.47-vec3(0.,0.,1.1),hp=hopfMap(hpoint);float latitude=acos(clamp(hp.z,-1.,1.));float longitude=atan(hp.y,hp.x);float fibers=exp(-abs(sin(latitude*5.))*12.-abs(sin(longitude*6.))*12.);
    // Common S3 phase advances along each fiber; the Hopf base point is unchanged.
@@ -265,13 +269,13 @@ void main(){
   if(u_extraB.z>.001){float qv=quasi(p);newDensity+=u_extraB.z*exp(-abs(qv-.16)*20.)*(.15+.46*signal+u_couplings.w*lattice*.6);}
   float fog=exp(-z*.25),fluid=u_weights.x*(ribbon*(.19+packet*.63)+thread*.10),crystal=u_weights.z*(edges*(.16+signal*.37)+planes*.20),hyper=u_lattice*lattice*(.21+signal*.68);
   vec3 c=mix(palette(rp*.22+z*.42),spectral(a+z*.65+phase)*.85,.17+u_weights.z*.23);
-  if(materialAmount>.001){float facets=exp(-min(min(abs(h.x),abs(h.y)),abs(h.z))*16.);vec3 axis=abs(h.x)<abs(h.y)?vec3(sign(h.x),0.,0.):vec3(0.,sign(h.y),0.);if(abs(h.z)<min(abs(h.x),abs(h.y)))axis=vec3(0.,0.,sign(h.z));materialLight+=u_lattice*lattice*facets*materialAmount*membraneOptics(axis,vec3(-shared,1.),phase+p.z*.4)*(.13+.22*orbitBoundary+.14*resonance);}
+  if(materialAmount>.001&&u_lattice>0.){float facets=exp(-min(min(abs(h.x),abs(h.y)),abs(h.z))*16.);vec3 axis=abs(h.x)<abs(h.y)?vec3(sign(h.x),0.,0.):vec3(0.,sign(h.y),0.);if(abs(h.z)<min(abs(h.x),abs(h.y)))axis=vec3(0.,0.,sign(h.z));materialLight+=u_lattice*lattice*facets*materialAmount*membraneOptics(axis,vec3(-shared,1.),phase+p.z*.4)*(.13+.22*orbitBoundary+.14*resonance);}
   // Additional locally formed material participates in front-to-back attenuation.
   // Keep the original field composition when morphology is neutral.
   rayShift=clamp(rayShift,vec2(-.16),vec2(.16));
   float attenuation=mix(1.,transmittance,u_morph.w*.72);
-  col+=(c*(fluid+crystal+hyper+newDensity+materialDensity)+materialLight)*fog*(1.-op*.22)*attenuation;
-  transmittance*=exp(-materialDensity*.27);op=min(1.,op+(fluid+crystal+hyper+newDensity)*.08);
+  col+=(c*(fluid+crystal+hyper+newDensity+materialDensity)+materialLight)*fog*(1.-op*.22)*attenuation*sampleWeight;
+  transmittance*=exp(-materialDensity*.27*sampleWeight);op=min(1.,op+(fluid+crystal+hyper+newDensity)*.08*sampleWeight);
  }
  if(u_extraB.y>.002){
   vec3 ro=vec3(0.,0.,-3.5+clamp(u_localView.w*.18,-.5,.75)),rd=normalize(vec3(shared*.72,1.));float travel=0.,d=0.;vec3 bp=ro;
@@ -321,7 +325,13 @@ void main(){
    float arcs=exp(-abs(length(vec2(p.x,p.y+.05))-.86)*16.)*ridge(atan(p.y+.05,p.x)*sides+float(j)*.7,8.);
    // When a surface is approached, the same material develops a nested optical aperture.
    float iris=exp(-abs(length(p*vec2(1.,.83))-.91)*20.);float fiber=ridge(atan(p.y,p.x)*sides+log(max(.04,length(p)))*3.-t*.22,12.);
-   col+=light*(1.+focus*.55)+u_exhibitTint*(lift*.065*arrive+arcs*.10*arrive*u_exhibitStyle.w+focus*arrive*(iris*.16+fiber*exp(-abs(length(p)-1.1)*8.)*.09));
+   // Crystallization propagates upward from the plinth; facets converge as the
+   // exhibit settles. Keep the central object silhouette free of bright clutter.
+   float height=clamp((p.y+.85)/1.75,0.,1.);float front=smoothstep(-.08,.10,arrive-height);
+   float seam=exp(-abs(height-arrive)*19.)*exp(-pow((abs(p.x)-.83)*5.,2.));
+   vec2 crystal=rot((1.-form)*.42)*vec2(p.x,p.y+.08);float cells=abs(fract(crystal.x*3.+crystal.y*1.5)-.5)+abs(fract(crystal.y*3.)-.5);
+   float facets=exp(-cells*12.)*exp(-abs(length(p)-1.05)*7.)*front;
+   col+=light*(1.+focus*.55)+u_exhibitTint*(lift*.065*arrive+arcs*.10*arrive*u_exhibitStyle.w+focus*arrive*(iris*.16+fiber*exp(-abs(length(p)-1.1)*8.)*.09)+arrive*(seam*.12+facets*.09*(.4+.6*focus)));
   }
  }
  float vig=1.-.38*smoothstep(.7,2.,length(uv));vec3 radiance=max(vec3(0.),col*vig*1.45);frag=vec4(u_hdr>.5?radiance:1.-exp(-radiance),1.);

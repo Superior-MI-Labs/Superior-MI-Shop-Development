@@ -53,3 +53,5 @@ Connected chamber links now call the generic engine traversal method with valida
 
 ## Responsive implementation
 The host selects a presentation capacity from viewport dimensions and pages the existing featured products without changing catalog order or shader capacity. The artwork touch controller uses the same local camera API, not a parallel scene. Portrait and compact landscape preserve individual exhibition surfaces, tablets show two and wide displays three. Touch controls allow direct return and ascension. Native commerce links and the no-WebGL fallback remain intact. Actual phone/tablet GPU and touch-device testing remains required.
+
+Adaptive quality now recovers after sustained good frame cadence; lower automatic tiers reduce depth integration samples without altering the field vocabulary. Exhibition material assembly follows the shared arrival envelope. Product-specific physical geometry remains out of scope until catalog examples exist.

@@ -75,7 +75,7 @@ export function createOptics(gl){
  function run(p){gl.useProgram(p.p);gl.bindVertexArray(vao)}
  function reset(){for(const f of fields){select(f);gl.clearColor(0,.5,.5,1);gl.clear(gl.COLOR_BUFFER_BIT)}front=0;gl.bindFramebuffer(gl.FRAMEBUFFER,null)}
  function resize(w,h){if(sizes&&sizes.scene[0]===w&&sizes.scene[1]===h)return;destroy(scene);blooms.forEach(destroy);fields.forEach(destroy);scene=null;blooms=[];fields=[];sizes=targetSizes(w,h);
-  try{scene=make(...sizes.scene,hdr);blooms.push(make(...sizes.bloom,hdr),make(...sizes.bloom,hdr))}catch(e){destroy(scene);blooms.forEach(destroy);hdr=false;scene=make(...sizes.scene,false);blooms=[make(...sizes.bloom,false),make(...sizes.bloom,false)]}
+  try{scene=make(...sizes.scene,hdr);blooms.push(make(...sizes.bloom,hdr));blooms.push(make(...sizes.bloom,hdr))}catch(e){destroy(scene);blooms.forEach(destroy);hdr=false;scene=make(...sizes.scene,false);blooms=[];blooms.push(make(...sizes.bloom,false));blooms.push(make(...sizes.bloom,false))}
   fields=[make(...sizes.feedback),make(...sizes.feedback)];reset();
  }
  function evolve(field,dt,influence){if(dt<=0)return;const dst=fields[1-front],src=fields[front];select(dst);run(feedback);bind(2,src.tex);const u=feedback.u,aspect=sizes.scene[0]/sizes.scene[1];gl.uniform1i(u.previous,2);gl.uniform2f(u.size,dst.w,dst.h);gl.uniform2f(u.hand,.5+field.point[0]/(2*aspect),.5+field.point[1]/2);gl.uniform2fv(u.velocity,field.velocity);for(const [n,v] of Object.entries({dt:Math.min(.08,dt),force:field.force,hold:field.hold,scroll:field.scroll,influence}))gl.uniform1f(u[n],v);gl.drawArrays(gl.TRIANGLES,0,3);front=1-front}
