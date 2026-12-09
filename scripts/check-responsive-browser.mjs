@@ -23,11 +23,16 @@ try{
  await wait("document.body.dataset.chamber==='tabletop-gaming'");
  const count="Array.from(document.querySelectorAll('.exhibit-stage')).filter(e=>e.getBoundingClientRect().width>0&&e.getBoundingClientRect().height>0).length";
  assert.equal(await evaluate('document.body.dataset.shopLayout'),'portrait');assert.equal(await evaluate(count),1);
- const separated="(()=>{const a=document.querySelector('#shop-compact-bar').getBoundingClientRect(),b=document.querySelector('#chamber').getBoundingClientRect(),c=document.querySelector('#hud .deck').getBoundingClientRect();return a.bottom<=b.top+1&&b.bottom<=c.top+1})()";
+ const separated="(()=>{const a=document.querySelector('#shop-compact-bar').getBoundingClientRect(),b=document.querySelector('#chamber').getBoundingClientRect(),c=document.querySelector('#journey-rail').getBoundingClientRect();return a.bottom<=b.top+1&&b.right<=c.left+1&&b.bottom<=innerHeight+1})()";
  assert.ok(await evaluate(separated),'portrait header, exhibition and transport do not overlap');
  assert.ok(await evaluate("document.documentElement.scrollHeight<=innerHeight+1"),'touch viewport is not a tall document');
  await evaluate("document.querySelector('#shop-menu-toggle').click()");assert.equal(await evaluate("document.body.dataset.shopMenu"),'true');assert.ok(await evaluate("document.querySelector('#collection-rail').getBoundingClientRect().height>0"));
  await evaluate("document.querySelector('#shop-menu-toggle').click()");assert.equal(await evaluate("document.body.dataset.shopMenu"),'false');
+ assert.equal(await evaluate("document.querySelectorAll('.journey-dot').length"),6);assert.ok(await evaluate("document.querySelector('#journey-rail').getBoundingClientRect().height>100"));
+ await evaluate("document.querySelector('.journey-dot[data-destination=apparel]').click()");await wait("document.body.dataset.chamber==='apparel'");await evaluate("document.querySelector('.journey-dot[data-destination=tabletop-gaming]').click()");await wait("document.body.dataset.chamber==='tabletop-gaming'");
+ const beforeSwipe=await evaluate("Number(document.querySelector('#vertical-seek').value)");const pt=await evaluate("(()=>{const r=document.querySelector('.chamber-heading').getBoundingClientRect();return {x:Math.round(r.left+r.width/2),y:Math.round(r.top+r.height/2)}})()");
+ await call('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{...pt,id:1}]});await call('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:pt.x,y:pt.y-100,id:1}]});await call('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await wait("Number(document.querySelector('#vertical-seek').value)>"+beforeSwipe);
+ await evaluate("document.querySelector('.journey-dot[data-destination=tabletop-gaming]').click()");await wait("document.body.dataset.chamber==='tabletop-gaming'");
  await evaluate("document.querySelector('#exhibit-next').click()");assert.equal(await evaluate("document.querySelectorAll('.exhibit-slot')[1].dataset.pageVisible"),'true');
  await viewport(820,360);await wait("document.body.dataset.shopLayout==='compact-landscape'");assert.equal(await evaluate(count),1);assert.ok(await evaluate(separated),'landscape zones do not overlap');
  await viewport(740,270);await wait("innerHeight===270&&document.body.dataset.shopLayout==='compact-landscape'");assert.ok(await evaluate(separated),'short browser landscape zones do not overlap');assert.ok(await evaluate("document.body.dataset.chamber==='tabletop-gaming'"),'rotation preserves chamber');
